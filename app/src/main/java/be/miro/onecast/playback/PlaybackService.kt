@@ -29,7 +29,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -111,6 +116,15 @@ class PlaybackService : MediaSessionService() {
         // (full player, mini-player, widget, notification) dead once an episode reaches the end.
         session = MediaSession.Builder(this, ReplayWhenEndedPlayer(player)).build()
         restoreLastEpisode(player)
+        // Keep the head of Up Next lined up behind the current episode, re-checked whenever the
+        // queue changes or the player moves to another episode. collectLatest: a newer change
+        // supersedes a sync still waiting on the database.
+        scope.launch {
+            combine(
+                repository.observeQueueEpisodeIds(),
+                upNextSyncRequests.onStart { emit(Unit) },
+            ) { ids, _ -> ids }.collectLatest { ids -> syncUpNext(player, ids) }
+        }
         // The widget isn't refreshed while the screen is off (nobody can see it); catch it up the
         // moment the screen comes back on so it never shows a stale position.
         val screenOn = IntentFilter(Intent.ACTION_SCREEN_ON)
@@ -168,9 +182,93 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
+    /** Nudges [syncUpNext] to run again with the queue as it stands. */
+    private val upNextSyncRequests = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Resume positions of episodes lined up by [syncUpNext], applied once the player reaches them. */
+    private val upNextStartPositions = mutableMapOf<Long, Long>()
+
+    /**
+     * Keeps the head of the Up Next queue loaded as the player's *next* media item, so that when the
+     * current episode finishes ExoPlayer moves straight on to it.
+     *
+     * The alternative — waiting for [Player.STATE_ENDED] and loading the next episode then — breaks
+     * with the screen off: Media3 drops this service out of the foreground the moment playback ends,
+     * and Android 12+ won't let a backgrounded app bring it back, so the next episode starts in a
+     * plain background service that the system stops (or freezes) a minute or two later. Moving
+     * between playlist items never leaves the playing state, so the foreground service survives.
+     *
+     * The playlist is kept to at most [current, next]; [onAdvancedToQueued] trims what's behind.
+     */
+    private suspend fun syncUpNext(player: Player, queueIds: List<Long>) {
+        val currentId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        // Already finished: a new item after it would start playing on its own (playWhenReady is
+        // still set), long after the user stopped listening. [advanceToQueuedEpisode] covers it.
+        if (player.playbackState == Player.STATE_ENDED) return
+        val nextId = queueIds.firstOrNull { it != currentId }
+        if (nextId == null) {
+            dropItemsAfterCurrent(player)
+            return
+        }
+        if (lineUpNextId(player) == nextId) return
+        val next = repository.getEpisode(nextId)
+        val podcast = next?.let { repository.getPodcast(it.podcastId) }
+        // The player may have moved on while the database was read.
+        if (MediaItems.episodeId(player.currentMediaItem) != currentId) return
+        dropItemsAfterCurrent(player)
+        if (next == null) return
+        upNextStartPositions[nextId] = if (next.isPlayed) 0L else next.positionMs
+        player.addMediaItem(
+            MediaItems.fromEpisode(next, podcast, loadVideo = next.hasVideo && settings.preloadVideo),
+        )
+    }
+
+    private fun lineUpNextId(player: Player): Long? {
+        val index = player.currentMediaItemIndex + 1
+        if (index >= player.mediaItemCount) return null
+        return MediaItems.episodeId(player.getMediaItemAt(index))
+    }
+
+    private fun dropItemsAfterCurrent(player: Player) {
+        val after = player.currentMediaItemIndex + 1
+        if (after < player.mediaItemCount) player.removeMediaItems(after, player.mediaItemCount)
+    }
+
+    /**
+     * The player moved into the episode [syncUpNext] lined up: by itself when the last one finished
+     * ([finished]), or because the user skipped ahead from the notification / headset. It's now the
+     * current episode, so it leaves the queue, and the finished one is marked played.
+     */
+    private fun onAdvancedToQueued(player: Player, item: MediaItem, previousId: Long, finished: Boolean) {
+        val episodeId = MediaItems.episodeId(item) ?: return
+        player.removeMediaItems(0, player.currentMediaItemIndex)
+        VideoMode.advanced(player, item, settings.preloadVideo)
+        val startAt = upNextStartPositions.remove(episodeId) ?: 0L
+        if (startAt > 0) player.seekTo(startAt)
+        scope.launch {
+            if (finished && previousId >= 0) repository.setPlayed(previousId, true)
+            repository.removeFromQueue(episodeId)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val episodeId = MediaItems.episodeId(mediaItem) ?: -1L
+            val previousId = settings.lastEpisodeId
+            val player = session?.player
+            if (mediaItem != null && player != null && player.currentMediaItemIndex > 0 &&
+                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+            ) {
+                onAdvancedToQueued(
+                    player, mediaItem, previousId,
+                    finished = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                )
+            }
+            upNextSyncRequests.tryEmit(Unit)
             // A new episode is always listened to, never watched. Guarded on the id because
             // switching the *same* episode between its audio and video file also lands here.
             if (episodeId != settings.lastEpisodeId) VideoMode.reset()
@@ -213,8 +311,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Autoplay the next episode from the Up Next queue once the current one finishes. With an empty
-     * queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can replay it.
+     * Fallback for when nothing was lined up in time (see [syncUpNext]) — e.g. an episode queued in
+     * the last seconds: autoplay the head of Up Next once the current episode has ended. With an
+     * empty queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can
+     * replay it.
      */
     private suspend fun advanceToQueuedEpisode(player: Player) {
         // The user may have loaded something else between the episode ending and this running; only
