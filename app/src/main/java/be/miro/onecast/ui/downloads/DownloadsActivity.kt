@@ -62,6 +62,7 @@ class DownloadsActivity : MediaActivity() {
         )
 
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
+        binding.miniPlayer.reserveSpaceIn(binding.downloadList)
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
         observe()

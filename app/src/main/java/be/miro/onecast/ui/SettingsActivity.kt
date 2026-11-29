@@ -76,6 +76,16 @@ class SettingsActivity : AppCompatActivity() {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
             if (AmoledTheme.isActive(requireContext())) flattenForAmoled() else applyCardStyle()
+            // Leave a gap under the last card so it visibly ends (rounded bottom corners) instead of
+            // running into the bottom edge. In card mode SESL's fill-bottom paints from the last
+            // item down to the view's bottom, so the padding reads as page, not card.
+            listView.clipToPadding = false
+            listView.setPadding(
+                listView.paddingLeft,
+                listView.paddingTop,
+                listView.paddingRight,
+                resources.getDimensionPixelSize(R.dimen.settings_list_bottom_padding),
+            )
         }
 
         /**

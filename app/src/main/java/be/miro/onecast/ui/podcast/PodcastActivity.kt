@@ -105,6 +105,7 @@ class PodcastActivity : MediaActivity() {
 
         binding.swipeRefresh.setOnRefreshListener { refresh() }
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
+        binding.miniPlayer.reserveSpaceIn(binding.episodeList)
         playerConnection.onUpdate = {
             binding.miniPlayer.refresh(playerConnection)
             adapter.setCurrentEpisode(MediaItems.episodeId(playerConnection.controller?.currentMediaItem))

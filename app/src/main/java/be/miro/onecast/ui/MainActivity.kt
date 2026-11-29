@@ -44,6 +44,7 @@ class MainActivity : MediaActivity() {
         binding.podcastGrid.adapter = adapter
 
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
+        binding.miniPlayer.reserveSpaceIn(binding.podcastGrid)
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
         requestNotificationPermissionIfNeeded()

@@ -30,7 +30,6 @@
                 android:id="@+id/mini_art"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@drawable/bg_art_placeholder"
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:transitionName="player_art" />

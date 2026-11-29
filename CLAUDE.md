@@ -54,9 +54,15 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
   `Onecast-<versionName>-<versionCode>-releasenotes.txt`, beside its APK), so entries
   accumulate between builds and each build starts the next set of notes fresh. It builds a signed
   release when `keystore.properties` is present, otherwise a debug APK (suffixed `-debug`). Bump
-  `versionCode` first (see above). When the user wants *only* the APK, build it with
-  `./gradlew assembleRelease` and move `app-release.apk` into that folder under the same name
-  yourself, leaving `releasenotes.txt` where it is.
+  `versionCode` first (see above).
+  **The folder holds one build at a time.** If it already has a build in it, the new APK
+  *replaces* the old one (the old `.apk` is deleted), and the new `releasenotes.txt` entries are
+  *appended* to the release notes already there — the combined file is renamed after the new APK,
+  so the notes cover everything since the folder was last emptied. `build.sh` does both itself; if
+  you ever place files there by hand, do the same.
+  When the user wants *only* the APK, build it with `./gradlew assembleRelease` and move
+  `app-release.apk` into that folder under the same name yourself, replacing any APK already
+  there and leaving `releasenotes.txt` where it is.
 - No emulator/Studio installed by default. A throwaway headless AVD can be created with
   `avdmanager`/`emulator` for verification — see "Testing" below for the gotchas.
 

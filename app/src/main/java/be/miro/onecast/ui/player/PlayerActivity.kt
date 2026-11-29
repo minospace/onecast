@@ -14,7 +14,9 @@ import android.transition.ChangeTransform
 import android.transition.Slide
 import android.transition.TransitionSet
 import android.view.Gravity
+import android.graphics.Outline
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.SeekBar
@@ -44,7 +46,6 @@ import be.miro.onecast.ui.showUndo
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
@@ -193,10 +194,27 @@ class PlayerActivity : MediaActivity() {
      * to put them away or dismiss the player — to [PlayerSheet]. Back closes the notes before it
      * closes the player, so the artwork is back in place for the shared-element return transition.
      */
+    /**
+     * Round the artwork by clipping the view itself, not the bitmap: a bitmap rounded before
+     * `centerCrop` scales it loses its corners off-axis, letting the grey placeholder background
+     * show around the picture. Clipping to the outline keeps image, placeholder and the elevation
+     * shadow on the exact same shape.
+     */
+    private fun clipArtToRoundedOutline() {
+        val radius = resources.getDimension(R.dimen.radius_sm)
+        binding.playerArt.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+        }
+        binding.playerArt.clipToOutline = true
+    }
+
     private fun setupSheet(fresh: Boolean) {
         // Where the mini-player's artwork was when it opened this screen. Not after a recreate: a
         // rotation (say) has moved it since.
         val miniArt = intent.sourceBounds?.takeIf { fresh }
+        clipArtToRoundedOutline()
         sheet = PlayerSheet(binding, ArtFlight(binding.playerArt, miniArt)) {
             finish()
             overridePendingTransition(0, 0)
@@ -243,7 +261,6 @@ class PlayerActivity : MediaActivity() {
             applyDynamicBackground(metadata.artworkUri)
             Glide.with(this)
                 .load(metadata.artworkUri)
-                .transform(RoundedCorners(32))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .listener(object : RequestListener<Drawable> {
                     override fun onLoadFailed(

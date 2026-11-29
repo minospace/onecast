@@ -8,7 +8,6 @@
         android:id="@+id/result_art"
         android:layout_width="52dp"
         android:layout_height="52dp"
-        android:background="@drawable/bg_art_placeholder"
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 

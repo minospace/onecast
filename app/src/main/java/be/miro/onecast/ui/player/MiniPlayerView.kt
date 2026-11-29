@@ -49,9 +49,8 @@ class MiniPlayerView @JvmOverloads constructor(
 
     init {
         orientation = VERTICAL
-        // The footer sits outside the content area; paint it the page colour so the card floats
-        // on the same page as the content, down to the (matching) navigation bar.
-        setBackgroundColor(context.getColor(R.color.app_content_background))
+        // No background: the view floats over the list (ToolbarLayout `root`, gravity bottom), so
+        // only the raised card should cover content, with the list scrolling past around it.
         LayoutInflater.from(context).inflate(R.layout.view_mini_player, this, true)
         card = findViewById(R.id.mini_card)
         art = findViewById(R.id.mini_art)
@@ -61,6 +60,35 @@ class MiniPlayerView @JvmOverloads constructor(
         skipForward = findViewById(R.id.mini_skip_forward)
         progress = findViewById(R.id.mini_progress)
         visibility = GONE
+        // Runs on every layout, including the first one after GONE → VISIBLE (the size may equal
+        // the stale pre-GONE size); updateReservedSpace() is a no-op when nothing changed.
+        addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateReservedSpace() }
+    }
+
+    private var spaceTarget: View? = null
+    private var spaceBase = 0
+
+    /**
+     * The mini-player floats over [list] instead of shrinking it, so pad the list's bottom by the
+     * player's height while it's showing — the last row can still scroll clear of the card. The
+     * list must use `clipToPadding="false"` so rows pass behind the player.
+     */
+    fun reserveSpaceIn(list: View) {
+        spaceTarget = list
+        spaceBase = list.paddingBottom
+        updateReservedSpace()
+    }
+
+    private fun updateReservedSpace() {
+        val target = spaceTarget ?: return
+        val bottom = if (visibility == VISIBLE && height > 0) {
+            height + resources.getDimensionPixelSize(R.dimen.gutter)
+        } else {
+            spaceBase
+        }
+        if (target.paddingBottom != bottom) {
+            target.setPadding(target.paddingLeft, target.paddingTop, target.paddingRight, bottom)
+        }
     }
 
     /** Wire click handlers once. The hosting activity drives [refresh] from its update callback. */
@@ -75,6 +103,7 @@ class MiniPlayerView @JvmOverloads constructor(
         val item = c?.currentMediaItem
         if (c == null || item == null) {
             visibility = GONE
+            updateReservedSpace()
             return
         }
         if (visibility != View.VISIBLE) {

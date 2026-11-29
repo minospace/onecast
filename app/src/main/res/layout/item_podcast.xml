@@ -12,7 +12,6 @@
         android:id="@+id/grid_art"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_art_placeholder"
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 

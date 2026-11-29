@@ -10,6 +10,8 @@
 
     <!-- Gap between the screen edge and a Settings preference card: the screen gutter. -->
     <dimen name="settings_card_horizontal_margin">@dimen/gutter</dimen>
+    <!-- Space under the last Settings card, so it ends clear of the screen's bottom edge. -->
+    <dimen name="settings_list_bottom_padding">24dp</dimen>
 
     <!-- How tall a list inside a bottom sheet may grow before it starts scrolling, so a long
          Up Next queue caps out instead of pushing the sheet to full screen. -->
