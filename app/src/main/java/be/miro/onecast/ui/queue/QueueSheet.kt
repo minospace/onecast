@@ -100,10 +100,13 @@ class QueueSheet : BottomSheetDialogFragment() {
         val activity = host
         val repository = activity.podcastRepository
         val sheet = view ?: return
+        // Resolved now: the sheet may be dismissed (and this fragment detached, where getString
+        // throws) before the database write below comes back.
+        val message = getString(R.string.queue_removed)
         activity.lifecycleScope.launch {
             val before = repository.queueSlot(episode.id)
             repository.removeFromQueue(episode.id)
-            showUndo(sheet, getString(R.string.queue_removed)) {
+            showUndo(sheet, message) {
                 activity.lifecycleScope.launch { repository.restoreQueueSlot(episode.id, before) }
             }
         }

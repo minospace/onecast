@@ -10,7 +10,9 @@ import be.miro.onecast.feed.PodcastSearchResult
 import be.miro.onecast.local.LocalMediaStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
@@ -30,6 +32,9 @@ class PodcastRepository(
 
     /** Held while [refreshStalePodcasts] runs, so overlapping calls don't fetch every feed twice. */
     private val staleRefresh = Mutex()
+
+    /** Held while [addLocalEpisodes] copies files in, so imports run one at a time. */
+    private val localImport = Mutex()
 
     fun observePodcasts(): Flow<List<Podcast>> = podcastDao.observeAll()
     fun observePodcast(id: Long): Flow<Podcast?> = podcastDao.observeById(id)
@@ -163,34 +168,56 @@ class PodcastRepository(
      * Copies picked audio files into a user-created podcast, in the order they were picked, and
      * returns how many landed. Files that can't be read are skipped rather than failing the batch.
      */
-    suspend fun addLocalEpisodes(podcastId: Long, uris: List<Uri>): Int {
-        val podcast = podcastDao.getById(podcastId) ?: return 0
-        if (!podcast.isLocal) return 0
+    suspend fun addLocalEpisodes(podcastId: Long, uris: List<Uri>): Int = localImport.withLock {
+        val podcast = podcastDao.getById(podcastId) ?: return@withLock 0
+        if (!podcast.isLocal) return@withLock 0
         // Stamped after everything already in the podcast (and never in the past), one millisecond
-        // apart, so the list keeps the order the user picked them in.
+        // apart, so the list keeps the order the user picked them in. Serialised by [localImport],
+        // so two imports started back to back can't read the same starting date and interleave.
         var pubDate = maxOf(episodeDao.maxPubDate(podcastId) ?: 0L, System.currentTimeMillis())
         val importedAt = System.currentTimeMillis()
-        val episodes = uris.mapNotNull { uri ->
-            localStore.importAudio(podcastId, uri)?.let { imported ->
-                Episode(
-                    podcastId = podcastId,
-                    guid = "$LOCAL_GUID_PREFIX${UUID.randomUUID()}",
-                    title = imported.title,
-                    audioUrl = imported.fileUri,
-                    pubDate = ++pubDate,
-                    durationMs = imported.durationMs,
-                    imageUrl = imported.artworkUri,
-                    // A local episode's file is already the only copy that will ever exist for
-                    // it — there's no network fetch behind it — so it counts as "downloaded" from
-                    // the moment it's added, and shows up on the Downloads screen straight away.
-                    downloadPath = imported.filePath,
-                    downloadSizeBytes = imported.sizeBytes,
-                    downloadedAt = importedAt,
-                )
+        var added = 0
+        // Each episode is written as soon as its file is in, rather than all at the end: the user
+        // sees the podcast fill up, and a process death part-way through costs at most the file
+        // being copied, instead of leaving every copy so far orphaned with no rows pointing at them.
+        for (uri in uris) {
+            val imported = localStore.importAudio(podcastId, uri) ?: continue
+            val episode = Episode(
+                podcastId = podcastId,
+                guid = "$LOCAL_GUID_PREFIX${UUID.randomUUID()}",
+                title = imported.title,
+                audioUrl = imported.fileUri,
+                pubDate = ++pubDate,
+                durationMs = imported.durationMs,
+                imageUrl = imported.artworkUri,
+                // A local episode's file is already the only copy that will ever exist for
+                // it — there's no network fetch behind it — so it counts as "downloaded" from
+                // the moment it's added, and shows up on the Downloads screen straight away.
+                downloadPath = imported.filePath,
+                downloadSizeBytes = imported.sizeBytes,
+                downloadedAt = importedAt,
+            )
+            val inserted = try {
+                episodeDao.insertAll(listOf(episode)).firstOrNull()?.let { it > 0 } == true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The podcast was deleted while its files were still copying in (the episode's
+                // foreign key no longer resolves). Nothing more can land; drop this copy too.
+                false
             }
+            if (!inserted) {
+                localStore.deleteOwned(imported.fileUri)
+                localStore.deleteOwned(imported.artworkUri)
+                if (podcastDao.getById(podcastId) == null) {
+                    localStore.deleteForPodcast(podcastId)
+                    break
+                }
+                continue
+            }
+            added++
         }
-        episodeDao.insertAll(episodes)
-        return episodes.size
+        added
     }
 
     /** Removes one episode of a user-created podcast, and the files that came with it. */
@@ -271,6 +298,13 @@ class PodcastRepository(
 
     fun observeQueue(): Flow<List<EpisodeWithPodcast>> = queueDao.observeQueue()
     fun observeQueueEpisodeIds(): Flow<List<Long>> = queueDao.observeEpisodeIds()
+
+    /**
+     * The queue with each episode's downloaded file, re-emitted only when that changes — not on
+     * every write to the episodes table (the playing episode's position is saved every few seconds).
+     */
+    fun observeQueueSources(): Flow<List<QueuedSource>> =
+        queueDao.observeQueueSources().distinctUntilChanged()
 
     /** Append an episode to the end of the queue (no-op if already queued). */
     suspend fun addToQueue(episodeId: Long) {

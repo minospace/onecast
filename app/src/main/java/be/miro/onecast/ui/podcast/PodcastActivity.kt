@@ -62,7 +62,8 @@ class PodcastActivity : MediaActivity() {
         val app = application as be.miro.onecast.OnecastApp
         val podcastId = podcastId
         app.appScope.launch {
-            val added = app.repository.addLocalEpisodes(podcastId, uris)
+            // App-scoped work has no screen to fail into: anything thrown here would crash the app.
+            val added = runCatching { app.repository.addLocalEpisodes(podcastId, uris) }.getOrDefault(0)
             // The screen may be gone by now, so report through the application context.
             Toast.makeText(
                 app,

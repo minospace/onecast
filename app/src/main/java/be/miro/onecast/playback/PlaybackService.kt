@@ -14,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -23,6 +24,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import be.miro.onecast.OnecastApp
+import be.miro.onecast.data.QueuedSource
 import be.miro.onecast.widget.WidgetState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,13 +119,14 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, ReplayWhenEndedPlayer(player)).build()
         restoreLastEpisode(player)
         // Keep the head of Up Next lined up behind the current episode, re-checked whenever the
-        // queue changes or the player moves to another episode. collectLatest: a newer change
-        // supersedes a sync still waiting on the database.
+        // queue changes (including a queued episode's download finishing or being deleted) or the
+        // player's playlist changes. collectLatest: a newer change supersedes a sync still waiting
+        // on the database.
         scope.launch {
             combine(
-                repository.observeQueueEpisodeIds(),
+                repository.observeQueueSources(),
                 upNextSyncRequests.onStart { emit(Unit) },
-            ) { ids, _ -> ids }.collectLatest { ids -> syncUpNext(player, ids) }
+            ) { sources, _ -> sources }.collectLatest { sources -> syncUpNext(player, sources) }
         }
         // The widget isn't refreshed while the screen is off (nobody can see it); catch it up the
         // moment the screen comes back on so it never shows a stale position.
@@ -203,17 +206,21 @@ class PlaybackService : MediaSessionService() {
      *
      * The playlist is kept to at most [current, next]; [onAdvancedToQueued] trims what's behind.
      */
-    private suspend fun syncUpNext(player: Player, queueIds: List<Long>) {
+    private suspend fun syncUpNext(player: Player, queue: List<QueuedSource>) {
         val currentId = MediaItems.episodeId(player.currentMediaItem) ?: return
         // Already finished: a new item after it would start playing on its own (playWhenReady is
         // still set), long after the user stopped listening. [advanceToQueuedEpisode] covers it.
         if (player.playbackState == Player.STATE_ENDED) return
-        val nextId = queueIds.firstOrNull { it != currentId }
-        if (nextId == null) {
+        val nextSource = queue.firstOrNull { it.episodeId != currentId }
+        if (nextSource == null) {
             dropItemsAfterCurrent(player)
             return
         }
-        if (lineUpNextId(player) == nextId) return
+        val nextId = nextSource.episodeId
+        // Already lined up from the same source. A download that finished (or was deleted) since
+        // means the item points at the wrong place — a stream when there's now a file, or a file
+        // that's gone — so it's rebuilt rather than left to fail at the handover.
+        if (lineUpNextId(player) == nextId && linedUpDownloadPath == nextSource.downloadPath) return
         val next = repository.getEpisode(nextId)
         val podcast = next?.let { repository.getPodcast(it.podcastId) }
         // The player may have moved on while the database was read.
@@ -221,10 +228,16 @@ class PlaybackService : MediaSessionService() {
         dropItemsAfterCurrent(player)
         if (next == null) return
         upNextStartPositions[nextId] = if (next.isPlayed) 0L else next.positionMs
+        // Recorded as the queue reported it (not as just read), so the re-check that this very
+        // playlist edit triggers matches at once instead of rebuilding the item again.
+        linedUpDownloadPath = nextSource.downloadPath
         player.addMediaItem(
             MediaItems.fromEpisode(next, podcast, loadVideo = next.hasVideo && settings.preloadVideo),
         )
     }
+
+    /** The download path the lined-up item was built with (see [syncUpNext]). */
+    private var linedUpDownloadPath: String? = null
 
     private fun lineUpNextId(player: Player): Long? {
         val index = player.currentMediaItemIndex + 1
@@ -281,6 +294,14 @@ class PlaybackService : MediaSessionService() {
                 WidgetState.clear(applicationContext)
                 WidgetState.notifyWidgets(applicationContext)
             }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            // The playlist was replaced or edited. Usually that also moves to another item (and
+            // onMediaItemTransition re-syncs), but replacing the current episode with an identical
+            // item — the user starting the episode that's already loaded — reports no transition,
+            // and would silently drop the episode lined up behind it.
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) upNextSyncRequests.tryEmit(Unit)
         }
 
         override fun onPlayerError(error: PlaybackException) {

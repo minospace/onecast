@@ -77,7 +77,12 @@ class SearchActivity : AppCompatActivity() {
             binding.searchClear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
             val isUrl = query.isFeedUrl()
             binding.searchHelp.setText(if (isUrl) R.string.search_help_url else R.string.search_help)
-            searchJob?.cancel()
+            // A search still in flight is abandoned before it can clear its own spinner, so clear
+            // it here — otherwise shortening the text (or pasting a link) leaves it spinning.
+            if (searchJob?.isActive == true) {
+                searchJob?.cancel()
+                setLoading(false)
+            }
             when {
                 isUrl -> Unit
                 query.length < MIN_QUERY_LENGTH -> showResults(emptyList(), searched = false)
