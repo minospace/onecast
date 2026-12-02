@@ -170,7 +170,7 @@ class PodcastActivity : MediaActivity() {
     private fun render() {
         // A feed reads newest first; a podcast the user assembled reads in the order they added
         // the files, which is what they picked.
-        val ordered = if (isLocal) episodes.sortedBy { it.pubDate } else episodes
+        val ordered = if (isLocal) episodes.sortedWith(compareBy({ it.pubDate }, { it.id })) else episodes
         val visible = if (hidePlayed) ordered.filter { !it.isPlayed } else ordered
         adapter.submit(podcast, visible)
         binding.emptyView.visibility =

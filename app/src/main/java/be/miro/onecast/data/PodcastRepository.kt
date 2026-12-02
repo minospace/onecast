@@ -356,9 +356,9 @@ class PodcastRepository(
         val current = episodeDao.getById(currentEpisodeId) ?: return
         val reverse = podcastDao.getById(current.podcastId)?.reverseQueue == true
         val newer = if (reverse) {
-            episodeDao.olderUnplayed(current.podcastId, current.pubDate)
+            episodeDao.olderUnplayed(current.podcastId, current.pubDate, current.id)
         } else {
-            episodeDao.newerUnplayed(current.podcastId, current.pubDate)
+            episodeDao.newerUnplayed(current.podcastId, current.pubDate, current.id)
         }
         if (newer.isEmpty()) return
         val alreadyQueued = queueDao.getAll().mapTo(HashSet()) { it.episodeId }

@@ -10,7 +10,12 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface EpisodeDao {
 
-    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY pubDate DESC")
+    /**
+     * Newest first. Episodes that share a publication date (an audiobook whose chapters were all
+     * published at once, or a feed without parseable dates) fall back to the order they were added,
+     * the same total order [newerUnplayed]/[olderUnplayed] walk, so "next" matches the list.
+     */
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY pubDate DESC, id DESC")
     fun observeForPodcast(podcastId: Long): Flow<List<Episode>>
 
     @Query("SELECT * FROM episodes WHERE id = :id")
@@ -20,24 +25,28 @@ interface EpisodeDao {
     suspend fun getById(id: Long): Episode?
 
     /**
-     * Unplayed episodes of a podcast published after [afterPubDate], oldest first — the newer
-     * episodes to line up chronologically behind the one the user just started.
+     * Unplayed episodes of a podcast that come after the one at ([pubDate], [id]), oldest first —
+     * the newer episodes to line up behind the one the user just started. Ties on the date are
+     * broken by id (the order the feed listed them in): audiobook feeds often publish every chapter
+     * with the same timestamp, and a strict date comparison would then find nothing to queue.
      */
     @Query(
         "SELECT * FROM episodes WHERE podcastId = :podcastId AND isPlayed = 0 " +
-            "AND pubDate > :afterPubDate ORDER BY pubDate ASC, id ASC",
+            "AND (pubDate > :pubDate OR (pubDate = :pubDate AND id > :id)) " +
+            "ORDER BY pubDate ASC, id ASC",
     )
-    suspend fun newerUnplayed(podcastId: Long, afterPubDate: Long): List<Episode>
+    suspend fun newerUnplayed(podcastId: Long, pubDate: Long, id: Long): List<Episode>
 
     /**
-     * Unplayed episodes of a podcast published before [beforePubDate], newest first — what a
-     * podcast with "reverse Up Next" lines up behind the one the user just started.
+     * Unplayed episodes of a podcast that come before the one at ([pubDate], [id]), newest first —
+     * what a podcast with "reverse Up Next" lines up behind the one the user just started.
      */
     @Query(
         "SELECT * FROM episodes WHERE podcastId = :podcastId AND isPlayed = 0 " +
-            "AND pubDate < :beforePubDate ORDER BY pubDate DESC, id DESC",
+            "AND (pubDate < :pubDate OR (pubDate = :pubDate AND id < :id)) " +
+            "ORDER BY pubDate DESC, id DESC",
     )
-    suspend fun olderUnplayed(podcastId: Long, beforePubDate: Long): List<Episode>
+    suspend fun olderUnplayed(podcastId: Long, pubDate: Long, id: Long): List<Episode>
 
     /**
      * The newest publication date in a podcast, or null when it has no episodes. Used to stamp

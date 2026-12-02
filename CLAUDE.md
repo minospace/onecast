@@ -29,10 +29,12 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
   is gitignored — regenerate it if missing: `echo "sdk.dir=/opt/homebrew/share/android-commandlinetools" > local.properties`.
 - **Versioning happens only when the user asks to push** (any branch) **or to build an APK**, never
   on an ordinary commit. The two fields move on different triggers:
-  - `versionCode` (int, `app/build.gradle.kts`) **always increments by 1 before building an APK and
-    on a push**. **Every request to build an APK bumps it, without exception** — even if a push
-    just bumped it and nothing has been built at that code yet. Don't skip the bump by reasoning
-    about what's already in `~/Desktop/onecast_build/`. It's the system's upgrade
+  - `versionCode` (int, `app/build.gradle.kts`) **increments by 1 for every request to build an APK
+    or to push**. **When one request asks for both, bump it only once** — build the APK first, then
+    commit the bump and push, so the pushed code matches the APK. A *separate* later request still
+    bumps again, without exception — even if an earlier push just bumped it and nothing has been
+    built at that code yet. Don't skip the bump by reasoning about what's already in
+    `~/Desktop/onecast_build/`. It's the system's upgrade
     counter, not a label: the package manager refuses to install over a higher code, and Play
     rejects a repeat, so every build needs its own — including betas and re-cuts of the "same"
     release.
