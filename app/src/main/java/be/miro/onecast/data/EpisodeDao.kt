@@ -127,6 +127,25 @@ interface EpisodeDao {
         }
     }
 
+    // ── Backup ─────────────────────────────────────────────────────────────
+
+    /**
+     * Every feed episode carrying state worth backing up: played, part-way through, or in Up Next.
+     * Untouched episodes are left out — the feed brings them back on the next refresh.
+     */
+    @Query(
+        "SELECT e.* FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE p.isLocal = 0 AND (e.isPlayed = 1 OR e.positionMs > 0 " +
+            "OR e.id IN (SELECT episodeId FROM queue))",
+    )
+    suspend fun getWithStateForBackup(): List<Episode>
+
+    @Query("SELECT id FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
+    suspend fun idForGuid(podcastId: Long, guid: String): Long?
+
+    @Query("UPDATE episodes SET isPlayed = :played, positionMs = :positionMs WHERE id = :id")
+    suspend fun setPlayState(id: Long, played: Boolean, positionMs: Long)
+
     // ── Downloads ──────────────────────────────────────────────────────────
 
     /** Downloaded episodes, newest download first, each carrying its podcast title + artwork. */

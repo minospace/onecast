@@ -1,8 +1,13 @@
 package be.miro.onecast.ui
 
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.util.SeslRoundedCorner
 import androidx.core.content.ContextCompat
@@ -11,9 +16,18 @@ import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.RecyclerView
+import be.miro.onecast.OnecastApp
 import be.miro.onecast.R
+import be.miro.onecast.backups
 import be.miro.onecast.data.AppSettings
+import be.miro.onecast.data.BackupManager
 import be.miro.onecast.databinding.ActivitySettingsBinding
+import be.miro.onecast.podcastRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** App settings: each preference category is a rounded surface group on the page. */
 class SettingsActivity : AppCompatActivity() {
@@ -45,6 +59,18 @@ class SettingsActivity : AppCompatActivity() {
 
     class SettingsFragment : PreferenceFragmentCompat() {
 
+        private val exportBackup = registerForActivityResult(
+            object : ActivityResultContracts.CreateDocument() {
+                // This activity version has no MIME-type constructor; set it on the intent instead.
+                override fun createIntent(context: android.content.Context, input: String) =
+                    super.createIntent(context, input).setType(BACKUP_MIME)
+            },
+        ) { uri -> uri?.let(::runExport) }
+
+        private val importBackup = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let(::confirmImport) }
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             // Write into the same prefs file AppSettings reads, so changes reach playback directly.
             preferenceManager.sharedPreferencesName = AppSettings.PREFS_NAME
@@ -71,21 +97,76 @@ class SettingsActivity : AppCompatActivity() {
                 view?.post { activity?.recreate() }
                 true
             }
+
+            findPreference<Preference>(KEY_APP_VERSION)?.summary = versionSummary()
+
+            findPreference<Preference>(KEY_BACKUP_EXPORT)?.setOnPreferenceClickListener {
+                val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                exportBackup.launch("onecast-backup-$date.json")
+                true
+            }
+            findPreference<Preference>(KEY_BACKUP_IMPORT)?.setOnPreferenceClickListener {
+                // Some file pickers don't tag .json as application/json, so offer generic files too.
+                importBackup.launch(arrayOf(BACKUP_MIME, "application/octet-stream", "text/*"))
+                true
+            }
+        }
+
+        // Backup work runs in the app scope so leaving Settings mid-way doesn't cut it short.
+
+        private fun runExport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    app.backups.export(app.contentResolver, uri)
+                    app.getString(R.string.backup_exported)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    app.getString(R.string.backup_export_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        private fun confirmImport(uri: Uri) {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.backup_import_confirm_title)
+                .setMessage(R.string.backup_import_confirm_message)
+                .setPositiveButton(R.string.backup_import_confirm) { _, _ -> runImport(uri) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        private fun runImport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    val result = app.backups.import(app.contentResolver, uri)
+                    // Restored settings may change the theme, and the summaries above show old values.
+                    activity?.recreate()
+                    // Newly added podcasts were stored as stale, so this fetches their full feeds.
+                    app.appScope.launch { app.podcastRepository.refreshStalePodcasts() }
+                    app.resources.getQuantityString(
+                        R.plurals.backup_imported,
+                        result.podcastsTotal,
+                        result.podcastsTotal,
+                        result.podcastsAdded,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: BackupManager.InvalidBackupException) {
+                    app.getString(R.string.backup_import_failed)
+                } catch (_: Exception) {
+                    app.getString(R.string.backup_import_read_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
             if (AmoledTheme.isActive(requireContext())) flattenForAmoled() else applyCardStyle()
-            // Leave a gap under the last card so it visibly ends (rounded bottom corners) instead of
-            // running into the bottom edge. In card mode SESL's fill-bottom paints from the last
-            // item down to the view's bottom, so the padding reads as page, not card.
-            listView.clipToPadding = false
-            listView.setPadding(
-                listView.paddingLeft,
-                listView.paddingTop,
-                listView.paddingRight,
-                resources.getDimensionPixelSize(R.dimen.settings_list_bottom_padding),
-            )
         }
 
         /**
@@ -191,12 +272,32 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
 
+        /** "2.10.0 (build 43)" — the release name plus the install's version code. */
+        private fun versionSummary(): String {
+            val context = requireContext()
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            return getString(R.string.settings_version_summary, info.versionName, code)
+        }
+
         /** Summarise the enabled speeds as a sorted, comma-separated list (e.g. "0.8×, 1.0×, 1.5×"). */
         private fun updateSpeedsSummary(pref: MultiSelectListPreference, values: Set<String>) {
             pref.summary = values.mapNotNull { it.toFloatOrNull() }
                 .sorted()
                 .joinToString(", ") { "${it}×" }
                 .ifEmpty { getString(R.string.settings_speeds_empty) }
+        }
+
+        private companion object {
+            const val KEY_APP_VERSION = "app_version"
+            const val KEY_BACKUP_EXPORT = "backup_export"
+            const val KEY_BACKUP_IMPORT = "backup_import"
+            const val BACKUP_MIME = "application/json"
         }
     }
 }

@@ -369,6 +369,23 @@ class PodcastRepository(
         if (toAdd.isNotEmpty()) queueDao.insertAll(toAdd)
     }
 
+    /**
+     * Makes sure the episode that follows [currentEpisodeId] — the next newer unplayed one, or for a
+     * [Podcast.reverseQueue] podcast the next older one — is in Up Next, appending it when it isn't.
+     * Run when the app opens with auto-queue on, so an episode that arrived (or was dropped from the
+     * queue) since the current one was started still lines up behind it.
+     */
+    suspend fun ensureNextEpisodeQueued(currentEpisodeId: Long) {
+        val current = episodeDao.getById(currentEpisodeId) ?: return
+        val reverse = podcastDao.getById(current.podcastId)?.reverseQueue == true
+        val next = if (reverse) {
+            episodeDao.olderUnplayed(current.podcastId, current.pubDate, current.id)
+        } else {
+            episodeDao.newerUnplayed(current.podcastId, current.pubDate, current.id)
+        }.firstOrNull() ?: return
+        addToQueue(next.id) // IGNORE on conflict: already queued stays where it is
+    }
+
     suspend fun setReverseQueue(podcastId: Long, reverse: Boolean) =
         podcastDao.setReverseQueue(podcastId, reverse)
 

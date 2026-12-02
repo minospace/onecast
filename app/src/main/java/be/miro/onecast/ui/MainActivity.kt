@@ -54,7 +54,13 @@ class MainActivity : MediaActivity() {
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
+            // With auto-queue on, the episode after the current one belongs in Up Next. Checked
+            // before the refresh (instant) and again after it, in case the refresh brought it in.
+            val current = settings.lastEpisodeId
+            val queueNext = settings.autoQueueNewer && current != -1L
+            if (queueNext) repository.ensureNextEpisodeQueued(current)
             repository.refreshStalePodcasts()
+            if (queueNext) repository.ensureNextEpisodeQueued(current)
             // Once per process: clear out download files left behind by an unsubscribe or a crash,
             // and forget downloads whose file is gone.
             if (!prunedDownloads) {

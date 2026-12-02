@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import be.miro.onecast.data.AppDatabase
 import be.miro.onecast.data.AppSettings
+import be.miro.onecast.data.BackupManager
 import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.download.DownloadStore
 import be.miro.onecast.download.EpisodeDownloader
@@ -41,6 +42,10 @@ class OnecastApp : Application() {
 
     val settings by lazy { AppSettings.create(this) }
 
+    val backups by lazy {
+        BackupManager(database, getSharedPreferences(AppSettings.PREFS_NAME, MODE_PRIVATE))
+    }
+
     val downloads by lazy { EpisodeDownloader(this, repository, downloadStore) }
 
     /**
@@ -65,3 +70,7 @@ val Context.appSettings: AppSettings
 /** Convenience accessor for the shared episode downloader from any Context. */
 val Context.episodeDownloads: EpisodeDownloader
     get() = (applicationContext as OnecastApp).downloads
+
+/** Convenience accessor for backup export/import from any Context. */
+val Context.backups: BackupManager
+    get() = (applicationContext as OnecastApp).backups

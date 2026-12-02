@@ -147,6 +147,10 @@ app/src/main/java/be/miro/onecast/
     overflow menu. List screens use the expanded app bar; editors and search stay collapsed.
   - Settings' `PreferenceFragmentCompat` cards are the same groups: `ui/SettingsActivity` paints
     the list `app_surface` and recolours SESL's private rounded-corner painters to the page colour.
+  - In that card style a card's *bottom* corners are drawn by the next section header, so the
+    last card needs something after it: `settings.xml` ends with an empty `list_end`
+    `PreferenceCategory` for that. Keep it last; bottom padding on the list doesn't help (the
+    padding just shows the white list background).
 - **AMOLED pure-black mode** (Settings → "Pure black dark mode"): the dark page is already pure
   black, so this option turns the grouped **surfaces** black too, for an all-black look. Code that
   paints a group surface reads `AmoledTheme.surface(context)` (black when active, else
@@ -247,7 +251,9 @@ swipe-refresh, streaming playback (background service, lock-screen controls, ski
 mini-player + full player with a shared-element artwork transition, mark played (manual/bulk/auto,
 with Undo), resume positions, home-screen widget, light/dark following the system, optional
 Material You accent and pure-black dark mode, live search while typing, episode downloads/offline
-playback, video podcasts (audio first, with a toggle to watch).
+playback, video podcasts (audio first, with a toggle to watch), JSON backup export/import in
+Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next,
+preferences; import merges and never deletes; local podcasts and downloads are left out).
 
 **Downloads**: strictly user-initiated — there is no auto-download and none should be added. An
 episode with video asks before downloading: a choice of versions when audio and video are separate

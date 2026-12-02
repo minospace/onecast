@@ -72,4 +72,30 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/settings_section_backup">
+
+        <Preference
+            app:key="backup_export"
+            app:title="@string/settings_backup_export_title"
+            app:summary="@string/settings_backup_export_summary" />
+
+        <Preference
+            app:key="backup_import"
+            app:title="@string/settings_backup_import_title"
+            app:summary="@string/settings_backup_import_summary" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/settings_section_about">
+
+        <Preference
+            app:key="app_version"
+            app:title="@string/settings_version_title" />
+
+    </PreferenceCategory>
+
+    <!-- Closes the last card. Each card's bottom corners are drawn by the section header after it,
+         so without this the last card runs flat into the bottom edge. Stays empty. -->
+    <PreferenceCategory app:key="list_end" />
+
 </PreferenceScreen>
