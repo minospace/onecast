@@ -110,6 +110,22 @@ interface EpisodeDao {
     suspend fun backfillVideo(podcastId: Long, guid: String, videoUrl: String?)
 
     /**
+     * Follows a feed that moved its enclosures (a host migration keeps the guids but changes every
+     * URL; signed CDN links expire), so older episodes don't stay pinned to dead links.
+     */
+    @Query(
+        "UPDATE episodes SET audioUrl = :audioUrl WHERE podcastId = :podcastId AND guid = :guid " +
+            "AND audioUrl != :audioUrl",
+    )
+    suspend fun refreshAudioUrl(podcastId: Long, guid: String, audioUrl: String)
+
+    @Query(
+        "UPDATE episodes SET videoUrl = :videoUrl WHERE podcastId = :podcastId AND guid = :guid " +
+            "AND videoUrl IS NOT NULL AND videoUrl != :videoUrl",
+    )
+    suspend fun refreshVideoUrl(podcastId: Long, guid: String, videoUrl: String)
+
+    /**
      * Writes a freshly parsed feed: inserts the new episodes, then backfills chapter/image/video
      * info onto the ones that already existed. One transaction rather than one per statement — a
      * feed with hundreds of items otherwise costs hundreds of separate commits (each a disk sync)
@@ -123,7 +139,11 @@ interface EpisodeDao {
                 backfillChapters(podcastId, e.guid, e.chapters, e.chaptersUrl)
             }
             if (e.imageUrl != null) backfillImage(podcastId, e.guid, e.imageUrl)
-            if (e.videoUrl != null) backfillVideo(podcastId, e.guid, e.videoUrl)
+            if (e.videoUrl != null) {
+                backfillVideo(podcastId, e.guid, e.videoUrl)
+                refreshVideoUrl(podcastId, e.guid, e.videoUrl)
+            }
+            if (e.audioUrl.isNotBlank()) refreshAudioUrl(podcastId, e.guid, e.audioUrl)
         }
     }
 

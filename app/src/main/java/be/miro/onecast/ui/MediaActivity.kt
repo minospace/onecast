@@ -24,6 +24,39 @@ abstract class MediaActivity : AppCompatActivity() {
 
     protected val downloads: EpisodeDownloader get() = episodeDownloads
 
+    /**
+     * Deletes an episode's download without pulling the rug out from under the player: if it's the
+     * episode playing, playback moves to the stream first (a local episode has none, so it stops).
+     */
+    protected suspend fun deleteDownloadKeepingPlayback(episodeId: Long) {
+        if (playerConnection.isCurrent(episodeId)) moveCurrentOffDownload()
+        repository.deleteDownload(episodeId)
+    }
+
+    /** As [deleteDownloadKeepingPlayback], before every feed download is deleted. */
+    protected suspend fun deleteAllDownloadsKeepingPlayback() {
+        moveCurrentOffDownload(localStops = false)
+        repository.deleteAllDownloads()
+    }
+
+    /** Unsubscribing deletes the podcast's episodes and files; stop the player if it's one of them. */
+    protected suspend fun stopIfPlayingFrom(podcastId: Long) {
+        val id = playerConnection.currentEpisodeId() ?: return
+        if (repository.getEpisode(id)?.podcastId == podcastId) playerConnection.clear()
+    }
+
+    private suspend fun moveCurrentOffDownload(localStops: Boolean = true) {
+        val id = playerConnection.currentEpisodeId() ?: return
+        val episode = repository.getEpisode(id) ?: return
+        if (episode.downloadPath == null) return
+        val podcast = repository.getPodcast(episode.podcastId)
+        if (podcast?.isLocal == true) {
+            if (localStops) playerConnection.clear()
+        } else {
+            playerConnection.continueFromStream(episode, podcast)
+        }
+    }
+
     private var amoledApplied = false
     private var expressiveApplied = false
 

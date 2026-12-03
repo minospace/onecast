@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import be.miro.onecast.OnecastApp
 import be.miro.onecast.R
 import be.miro.onecast.databinding.ActivitySearchBinding
 import be.miro.onecast.feed.PodcastSearchResult
@@ -21,6 +22,7 @@ import be.miro.onecast.ui.custom.CustomPodcastActivity
 import be.miro.onecast.ui.podcast.PodcastActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -158,9 +160,16 @@ class SearchActivity : AppCompatActivity() {
         setLoading(true)
         lifecycleScope.launch {
             try {
-                podcastRepository.subscribe(feedUrl)
+                // Runs on the app's scope and is only awaited here: leaving the screen part-way
+                // would otherwise cancel it between writing the podcast and writing its episodes,
+                // leaving an empty podcast that isn't refreshed again for half an hour.
+                (application as OnecastApp).appScope
+                    .async { podcastRepository.subscribe(feedUrl) }
+                    .await()
                 Toast.makeText(this@SearchActivity, R.string.subscribed, Toast.LENGTH_SHORT).show()
                 finish()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setLoading(false)
                 Toast.makeText(

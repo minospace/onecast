@@ -128,6 +128,20 @@ class PlayerConnection(
     fun isCurrent(episodeId: Long): Boolean =
         controller?.currentMediaItem?.mediaId == episodeId.toString()
 
+    /** The episode id the controller has loaded, or null. */
+    fun currentEpisodeId(): Long? = controller?.currentMediaItem?.mediaId?.toLongOrNull()
+
+    /**
+     * The current episode's downloaded file is about to be deleted: carry on from the stream at the
+     * same spot (and the same play/pause state) instead of failing at the next read of the file.
+     */
+    fun continueFromStream(episode: Episode, podcast: Podcast?) {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != episode.id.toString()) return
+        val streamed = episode.copy(downloadPath = null, downloadHasVideo = false)
+        VideoMode.load(c, streamed, podcast, c.currentPosition, context.appSettings.preloadVideo)
+    }
+
     /** Unload whatever is playing. Used when the episode's file is about to be deleted. */
     fun clear() {
         val c = controller ?: return

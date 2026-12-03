@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Minimal RSS 2.0 / iTunes podcast feed parser built on the platform pull parser.
@@ -17,6 +18,10 @@ class RssParser {
     fun parse(input: InputStream): ParsedFeed {
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        // Plenty of real feeds carry HTML entities (&nbsp;, &eacute;) outside CDATA, which strict
+        // XML rejects outright — one stray entity would fail the whole feed. Relaxed mode keeps them
+        // as text instead.
+        runCatching { parser.setFeature(FEATURE_RELAXED, true) }
         parser.setInput(input, null)
 
         var channelTitle: String? = null
@@ -220,15 +225,30 @@ class RssParser {
         url.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
 
     private fun parseDate(value: String): Long {
-        if (value.isBlank()) return 0
-        for (pattern in DATE_PATTERNS) {
-            try {
-                return SimpleDateFormat(pattern, Locale.US).parse(value)?.time ?: continue
-            } catch (_: ParseException) {
-                // try next pattern
-            }
+        val v = value.trim().replace(WHITESPACE, " ")
+        if (v.isBlank()) return 0
+        // The day name adds nothing and is often what breaks a date (localised, misspelled, or a
+        // stray comma), so parse from the day of the month on.
+        val rfc = v.replace(LEADING_DAY_NAME, "")
+        for (pattern in RFC_DATE_PATTERNS) {
+            parseWith(pattern, rfc)?.let { return it }
+        }
+        for (pattern in ISO_DATE_PATTERNS) {
+            parseWith(pattern, v)?.let { return it }
         }
         return 0
+    }
+
+    private fun parseWith(pattern: String, value: String): Long? = try {
+        SimpleDateFormat(pattern, Locale.US).apply {
+            // Dates without a zone (ISO-8601 dates, rare RFC ones) are taken as UTC.
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.parse(value)?.time
+    } catch (_: ParseException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        // The ISO zone pattern (X) only exists from API 24.
+        null
     }
 
     private fun parseDuration(value: String): Long {
@@ -271,11 +291,28 @@ class RssParser {
         // Only consulted for an enclosure whose type says nothing useful (octet-stream and friends).
         val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "wma")
 
-        val DATE_PATTERNS = listOf(
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm Z",
+        const val FEATURE_RELAXED = "http://xmlpull.org/v1/doc/features.html#relaxed"
+
+        val WHITESPACE = Regex("\\s+")
+        val LEADING_DAY_NAME = Regex("^[^\\d]*?,?\\s*(?=\\d)")
+
+        // Longest first: SimpleDateFormat happily parses a prefix, so "dd MMM yyyy" would otherwise
+        // win and drop the time of day.
+        val RFC_DATE_PATTERNS = listOf(
             "dd MMM yyyy HH:mm:ss Z",
+            "dd MMM yyyy HH:mm:ss zzz",
+            "dd MMM yyyy HH:mm Z",
+            "dd MMM yyyy HH:mm zzz",
+            "dd MMM yyyy HH:mm:ss",
+            "dd MMM yyyy HH:mm",
+            "dd MMM yyyy",
+        )
+
+        val ISO_DATE_PATTERNS = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd",
         )
     }
 }

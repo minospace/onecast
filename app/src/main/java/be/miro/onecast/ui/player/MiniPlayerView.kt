@@ -127,6 +127,9 @@ class MiniPlayerView @JvmOverloads constructor(
         playPause.setImageResource(
             if (c.playWhenReady) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded,
         )
+        playPause.contentDescription = context.getString(
+            if (c.playWhenReady) R.string.action_pause else R.string.action_play,
+        )
         // Before the stream loads the player's duration is unknown; fall back to the duration carried
         // in the media item so the bar shows the saved position instead of snapping to the start.
         val duration = c.duration.takeIf { it > 0 } ?: MediaItems.durationMs(item)

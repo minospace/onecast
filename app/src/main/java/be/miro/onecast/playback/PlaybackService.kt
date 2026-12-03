@@ -113,6 +113,15 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(playerListener)
+        // A process killed mid-playback leaves the widget's snapshot saying "playing", which would
+        // make its button show Pause (and do the opposite). Nothing is playing in a fresh service.
+        WidgetState.read(this)?.takeIf { it.isPlaying }?.let { s ->
+            WidgetState.update(
+                this, s.episodeId, s.title, s.podcastTitle, s.artworkUrl,
+                isPlaying = false, positionMs = s.positionMs, durationMs = s.durationMs,
+            )
+            WidgetState.notifyWidgets(this)
+        }
         // Wrap so a finished episode replays from the start when the user hits play again; a raw
         // Media3 player ignores play() in STATE_ENDED, which otherwise leaves every play button
         // (full player, mini-player, widget, notification) dead once an episode reaches the end.
@@ -309,8 +318,37 @@ class PlaybackService : MediaSessionService() {
             session?.player?.let { VideoMode.recoverFromError(it, error) }
         }
 
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            val player = session?.player ?: return
+            val oldId = MediaItems.episodeId(oldPosition.mediaItem)
+            val newId = MediaItems.episodeId(newPosition.mediaItem)
+            if (oldId != null && oldId != newId) {
+                // Leaving an episode for another one (a new pick, or Next from the notification):
+                // keep the exact spot it was left at — the periodic save can be seconds behind. A
+                // finished one was already marked played and reset to the start.
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && oldId != endedEpisodeId) {
+                    persistPosition(oldId, oldPosition.positionMs, 0L)
+                }
+            } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                // A seek while paused is otherwise never saved (saves follow play/pause and the
+                // while-playing loop), and the widget's progress bar would stay where it was.
+                saveCurrentPosition(player)
+                pushWidgetState(player, progressOnly = true)
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            session?.player?.let { saveCurrentPosition(it); pushWidgetState(it) }
+            session?.player?.let { player ->
+                if (isPlaying && MediaItems.episodeId(player.currentMediaItem) == endedEpisodeId) {
+                    endedEpisodeId = -1L // replaying it: its position counts again
+                }
+                saveCurrentPosition(player)
+                pushWidgetState(player)
+            }
             // Periodic saving only matters while the position is moving; a paused player is saved
             // once, right here, and then left alone instead of waking up every few seconds.
             if (isPlaying) startProgressLoop() else stopProgressLoop()
@@ -324,6 +362,7 @@ class PlaybackService : MediaSessionService() {
             if (playbackState != Player.STATE_ENDED) return
             val player = session?.player ?: return
             val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+            endedEpisodeId = episodeId
             scope.launch {
                 repository.setPlayed(episodeId, true)
                 advanceToQueuedEpisode(player)
@@ -398,6 +437,9 @@ class PlaybackService : MediaSessionService() {
         progressJob = null
     }
 
+    /** The episode that last played to its end, whose position must not be written back. */
+    private var endedEpisodeId = -1L
+
     /** Reads playback position on the player thread, then persists off the main thread. */
     private fun saveCurrentPosition(player: Player) {
         val item: MediaItem = player.currentMediaItem ?: return
@@ -406,7 +448,16 @@ class PlaybackService : MediaSessionService() {
         // STATE_ENDED) clears this too, but the two writes race, so make this one authoritative.
         val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
         val duration = player.duration.takeIf { it > 0 } ?: 0L
-        scope.launch {
+        persistPosition(episodeId, position, duration)
+    }
+
+    /**
+     * On the app's scope, not this service's: the save from [onDestroy] would otherwise be
+     * cancelled along with the service scope before it ever ran.
+     */
+    private fun persistPosition(episodeId: Long, position: Long, duration: Long) {
+        val repository = repository
+        (application as OnecastApp).appScope.launch {
             repository.savePosition(episodeId, position)
             if (duration > 0) repository.saveDurationIfUnknown(episodeId, duration)
         }

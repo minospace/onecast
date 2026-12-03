@@ -6,6 +6,8 @@
     <string name="widget_skip_back">Skip back</string>
     <string name="widget_skip_forward">Skip forward</string>
     <string name="widget_play_pause">Play or pause</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
     <string name="chapters">Chapters</string>
     <string name="close">Close</string>
     <string name="undo">Undo</string>

@@ -30,6 +30,7 @@ import be.miro.onecast.ui.queue.QueueSheet
 import be.miro.onecast.ui.shareDownloadedEpisode
 import be.miro.onecast.ui.showDestructive
 import be.miro.onecast.ui.showUndo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class PodcastActivity : MediaActivity() {
@@ -257,7 +258,7 @@ class PodcastActivity : MediaActivity() {
                     true
                 }
                 MENU_DELETE_DOWNLOAD -> actThenToast(episode, R.string.downloads_deleted) {
-                    repository.deleteDownload(it)
+                    deleteDownloadKeepingPlayback(it)
                 }
                 MENU_REMOVE_EPISODE -> {
                     confirmRemoveEpisode(episode)
@@ -340,6 +341,8 @@ class PodcastActivity : MediaActivity() {
         lifecycleScope.launch {
             try {
                 repository.refresh(podcastId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 toast(getString(R.string.refresh_failed, e.message.orEmpty()))
             } finally {
@@ -458,6 +461,7 @@ class PodcastActivity : MediaActivity() {
             .setMessage(R.string.unsubscribe_message)
             .setPositiveButton(R.string.action_unsubscribe) { _, _ ->
                 lifecycleScope.launch {
+                    stopIfPlayingFrom(podcastId)
                     repository.unsubscribe(podcastId)
                     finish()
                 }

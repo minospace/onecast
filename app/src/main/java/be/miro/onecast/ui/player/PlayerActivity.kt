@@ -100,7 +100,11 @@ class PlayerActivity : MediaActivity() {
         binding.playerSeekbar.thumb = binding.playerSeekbar.thumb?.mutate()
         binding.playerSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) binding.playerPosition.text = Format.clock(progress * 1000L)
+                if (!fromUser) return
+                binding.playerPosition.text = Format.clock(progress * 1000L)
+                // TalkBack, a keyboard or a D-pad move the bar without a touch to start or stop
+                // tracking, so seek straight away; a drag seeks once, when it's let go.
+                if (!userSeeking) playerConnection.seekTo(progress * 1000L)
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar) {
@@ -251,6 +255,8 @@ class PlayerActivity : MediaActivity() {
         binding.playerPlayPause.setImageResource(
             if (controller.playWhenReady) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded,
         )
+        binding.playerPlayPause.contentDescription =
+            getString(if (controller.playWhenReady) R.string.action_pause else R.string.action_play)
         binding.playerSpeed.text = formatSpeed(controller.playbackParameters.speed)
 
         // render() runs on every player tick (~2x/sec); only reload artwork when it actually

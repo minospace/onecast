@@ -64,7 +64,9 @@ class OnecastWidgetProvider : AppWidgetProvider() {
             pendingResult.finish()
         }
         val timeoutRunnable = Runnable {
-            future.cancel(false)
+            // releaseFuture rather than cancel: if the controller connected a moment ago, cancel()
+            // is a no-op and the listener below (seeing [finished]) would never release it.
+            MediaController.releaseFuture(future)
             finishOnce()
         }
         timeoutHandler.postDelayed(timeoutRunnable, ACTION_TIMEOUT_MS)
@@ -162,7 +164,12 @@ class OnecastWidgetProvider : AppWidgetProvider() {
                 }.getOrNull()
                 if (bitmap != null) {
                     cachedArtwork = artworkUrl to bitmap
-                    for (id in ids) manager.updateAppWidget(id, buildViews(context, state, bitmap))
+                    // Rendered from the state as it is now, not as it was when the load began: the
+                    // play/pause icon may have flipped meanwhile, and a stale snapshot would put the
+                    // wrong one back. Skipped if another episode's artwork is wanted by now.
+                    val current = WidgetState.read(context) ?: return@launch
+                    if (current.artworkUrl != artworkUrl) return@launch
+                    for (id in ids) manager.updateAppWidget(id, buildViews(context, current, bitmap))
                 }
             }
         }

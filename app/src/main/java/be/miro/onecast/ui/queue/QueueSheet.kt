@@ -106,7 +106,10 @@ class QueueSheet : BottomSheetDialogFragment() {
         activity.lifecycleScope.launch {
             val before = repository.queueSlot(episode.id)
             repository.removeFromQueue(episode.id)
-            showUndo(sheet, message) {
+            // The sheet may have been swiped away while that write ran; a snackbar needs a view
+            // that's still on screen, so fall back to the screen behind it.
+            val root = if (sheet.isAttachedToWindow) sheet else activity.findViewById(android.R.id.content)
+            showUndo(root, message) {
                 activity.lifecycleScope.launch { repository.restoreQueueSlot(episode.id, before) }
             }
         }

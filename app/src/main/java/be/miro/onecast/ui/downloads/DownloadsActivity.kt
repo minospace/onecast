@@ -126,7 +126,7 @@ class DownloadsActivity : MediaActivity() {
             .setMessage(getString(R.string.downloads_delete_message, item.episode.title))
             .setPositiveButton(R.string.delete) { _, _ ->
                 lifecycleScope.launch {
-                    repository.deleteDownload(item.episode.id)
+                    deleteDownloadKeepingPlayback(item.episode.id)
                     toast(getString(R.string.downloads_deleted))
                 }
             }
@@ -189,7 +189,7 @@ class DownloadsActivity : MediaActivity() {
             .setMessage(getString(R.string.downloads_delete_all_message, Format.fileSize(bytes)))
             .setPositiveButton(R.string.delete) { _, _ ->
                 lifecycleScope.launch {
-                    repository.deleteAllDownloads()
+                    deleteAllDownloadsKeepingPlayback()
                     toast(getString(R.string.downloads_deleted_all))
                 }
             }

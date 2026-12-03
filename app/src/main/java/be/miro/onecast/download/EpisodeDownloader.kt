@@ -140,6 +140,7 @@ class EpisodeDownloader(
 
     private suspend fun runDownload(task: DownloadTask) {
         val episodeId = task.episodeId
+        val attempt = task.attempt
         // Published before the suspending reads below rather than after them: [cancel] reaches a
         // download in flight only through [active], so anything begun while this was still null
         // couldn't be stopped — the transfer would run on unseen and land as a finished file after
@@ -151,19 +152,19 @@ class EpisodeDownloader(
         try {
             val episode = repository.getEpisode(episodeId)
             if (episode == null) {
-                removeTask(episodeId)
+                removeAttempt(attempt)
                 return
             }
             if (!episode.downloadPath.isNullOrBlank() && File(episode.downloadPath).exists()) {
-                removeTask(episodeId)
+                removeAttempt(attempt)
                 return
             }
 
-            updateTask(episodeId) { it.copy(state = DownloadState.RUNNING, downloadedBytes = 0, error = null) }
+            updateAttempt(attempt) { it.copy(state = DownloadState.RUNNING, downloadedBytes = 0, error = null) }
             loadMetadata(episodeId)
             // A cancel that arrived during those reads had no request to abort yet, so honour it here.
             if (current.isAborted) {
-                removeTask(episodeId)
+                removeAttempt(attempt)
                 return
             }
 
@@ -175,21 +176,26 @@ class EpisodeDownloader(
             val targetFile = store.fileFor(episodeId, url)
             watchdog = scope.launch { watchForStall(current) }
             try {
-                val bytes = withContext(Dispatchers.IO) { writeToFile(episodeId, url, partFile, current) }
+                val bytes = withContext(Dispatchers.IO) { writeToFile(attempt, url, partFile, current) }
+                // A cancel that landed after the last byte had nothing left to abort; honour it anyway
+                // rather than telling the user "cancelled" and then showing the episode downloaded.
+                if (current.cancelledByUser) throw IOException("Cancelled")
                 if (!partFile.renameTo(targetFile)) throw IOException("Couldn't save the downloaded file")
                 repository.setDownloaded(episodeId, targetFile.absolutePath, bytes, hasVideo)
-                removeTask(episodeId)
+                // Unsubscribed while it ran: the row is gone, so the file would only be an orphan.
+                if (repository.getEpisode(episodeId) == null) targetFile.delete()
+                removeAttempt(attempt)
             } catch (e: CancellationException) {
                 partFile.delete()
-                removeTask(episodeId)
+                removeAttempt(attempt)
                 throw e
             } catch (e: Throwable) {
                 // Abort means abort: nothing half-downloaded is kept around.
                 partFile.delete()
                 if (current.cancelledByUser) {
-                    removeTask(episodeId)
+                    removeAttempt(attempt)
                 } else {
-                    failTask(episodeId, describe(e, current))
+                    failAttempt(attempt, describe(e, current))
                 }
             }
         } finally {
@@ -199,7 +205,7 @@ class EpisodeDownloader(
     }
 
     /** Streams the response into [partFile], publishing progress as it goes. Returns bytes written. */
-    private fun writeToFile(episodeId: Long, url: String, partFile: File, current: ActiveDownload): Long {
+    private fun writeToFile(attempt: Long, url: String, partFile: File, current: ActiveDownload): Long {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -213,7 +219,11 @@ class EpisodeDownloader(
             if (total > 0 && store.usableSpaceBytes() < total + FREE_SPACE_HEADROOM_BYTES) {
                 throw IOException("Not enough storage space")
             }
-            updateTask(episodeId) { it.copy(totalBytes = total) }
+            updateAttempt(attempt) { it.copy(totalBytes = total) }
+            // The stall watchdog only judges the transfer itself; connecting and the redirect chain
+            // before it are covered by OkHttp's own timeouts.
+            current.lastProgressAt = SystemClock.elapsedRealtime()
+            current.receiving = true
 
             var written = 0L
             var lastPublishedAt = 0L
@@ -230,7 +240,7 @@ class EpisodeDownloader(
                         if (now - lastPublishedAt >= PROGRESS_PUBLISH_MS) {
                             lastPublishedAt = now
                             val soFar = written
-                            updateTask(episodeId) { it.copy(downloadedBytes = soFar) }
+                            updateAttempt(attempt) { it.copy(downloadedBytes = soFar) }
                         }
                     }
                     output.flush()
@@ -251,7 +261,9 @@ class EpisodeDownloader(
     private suspend fun watchForStall(current: ActiveDownload) {
         while (coroutineContext.isActive) {
             delay(STALL_CHECK_MS)
-            if (SystemClock.elapsedRealtime() - current.lastProgressAt > STALL_TIMEOUT_MS) {
+            if (current.receiving &&
+                SystemClock.elapsedRealtime() - current.lastProgressAt > STALL_TIMEOUT_MS
+            ) {
                 current.stalled = true
                 current.abort()
                 return
@@ -275,8 +287,13 @@ class EpisodeDownloader(
         current.stalled -> "The download stopped responding"
         error is UnknownHostException -> "No internet connection"
         error is SocketTimeoutException -> "The server stopped responding"
+        isOutOfSpace(error) -> "Not enough storage space"
         else -> error.message?.takeIf { it.isNotBlank() } ?: "Something went wrong"
     }
+
+    /** A full disk surfaces as a bare errno message ("write failed: ENOSPC ...") somewhere in the chain. */
+    private fun isOutOfSpace(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.take(5).any { it.message?.contains("ENOSPC") == true }
 
     private fun updateTask(episodeId: Long, transform: (DownloadTask) -> DownloadTask) {
         synchronized(lock) {
@@ -284,17 +301,26 @@ class EpisodeDownloader(
         }
     }
 
-    private fun removeTask(episodeId: Long) {
+    // The attempt-keyed variants below are what a running download uses: by the time it winds down,
+    // the user may have cancelled it and queued the same episode afresh, and that task isn't its own.
+
+    private fun updateAttempt(attempt: Long, transform: (DownloadTask) -> DownloadTask) {
         synchronized(lock) {
-            _tasks.value = _tasks.value.filterNot { it.episodeId == episodeId }
+            _tasks.value = _tasks.value.map { if (it.attempt == attempt) transform(it) else it }
         }
     }
 
-    private fun failTask(episodeId: Long, reason: String) {
+    private fun removeAttempt(attempt: Long) {
+        synchronized(lock) {
+            _tasks.value = _tasks.value.filterNot { it.attempt == attempt }
+        }
+    }
+
+    private fun failAttempt(attempt: Long, reason: String) {
         val failed = synchronized(lock) {
-            val task = _tasks.value.firstOrNull { it.episodeId == episodeId } ?: return
+            val task = _tasks.value.firstOrNull { it.attempt == attempt } ?: return
             val updated = task.copy(state = DownloadState.FAILED, error = reason)
-            _tasks.value = _tasks.value.map { if (it.episodeId == episodeId) updated else it }
+            _tasks.value = _tasks.value.map { if (it.attempt == attempt) updated else it }
             updated
         }
         DownloadNotifications.notifyFailed(appContext, failed)
@@ -316,6 +342,10 @@ class EpisodeDownloader(
 
         @Volatile
         var lastProgressAt = SystemClock.elapsedRealtime()
+
+        /** Set once response headers are in and the body is streaming. */
+        @Volatile
+        var receiving = false
 
         /** True once [abort] has run, for the stretches of the download that have no call to cancel. */
         val isAborted: Boolean get() = aborted

@@ -47,7 +47,9 @@ class MainActivity : MediaActivity() {
         binding.miniPlayer.reserveSpaceIn(binding.podcastGrid)
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
-        requestNotificationPermissionIfNeeded()
+        // Only on a fresh start: a rotation or theme recreate would otherwise ask again right after
+        // the user said no.
+        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
         observe()
     }
 

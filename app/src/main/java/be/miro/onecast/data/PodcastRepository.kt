@@ -9,10 +9,12 @@ import be.miro.onecast.feed.ParsedFeed
 import be.miro.onecast.feed.PodcastSearchResult
 import be.miro.onecast.local.LocalMediaStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
@@ -35,6 +37,12 @@ class PodcastRepository(
 
     /** Held while [addLocalEpisodes] copies files in, so imports run one at a time. */
     private val localImport = Mutex()
+
+    /**
+     * Held by every Up Next write that reads a position and then inserts relative to it, so the
+     * playback service auto-queueing and the user tapping "Add" can't both claim the same slot.
+     */
+    private val queueWrite = Mutex()
 
     fun observePodcasts(): Flow<List<Podcast>> = podcastDao.observeAll()
     fun observePodcast(id: Long): Flow<Podcast?> = podcastDao.observeById(id)
@@ -76,7 +84,10 @@ class PodcastRepository(
         // A user-created podcast has no feed behind it; its episodes only change when the user
         // adds or removes files.
         if (podcast.isLocal) return
-        val parsed = feedFetcher.fetchIfChanged(podcast.feedUrl)
+        // Never refreshed (just restored from a backup, or a refresh whose write failed): the HTTP
+        // cache may still hold this feed from before, and a 304 would then leave the podcast with
+        // only the episodes the backup carried. Parse it in full once.
+        val parsed = feedFetcher.fetchIfChanged(podcast.feedUrl, alwaysParse = podcast.lastRefreshed == 0L)
         if (parsed == null) {
             // Unchanged since the last fetch: nothing new to write.
             podcastDao.setLastRefreshed(podcastId, System.currentTimeMillis())
@@ -109,7 +120,7 @@ class PodcastRepository(
     }
 
     /** Unsubscribing throws away the episode rows, so their downloaded files go with them. */
-    suspend fun unsubscribe(podcastId: Long) {
+    suspend fun unsubscribe(podcastId: Long) = withContext(Dispatchers.IO) {
         for (episode in episodeDao.getDownloadedForPodcast(podcastId)) {
             downloadStore.delete(episode.downloadPath)
         }
@@ -221,8 +232,8 @@ class PodcastRepository(
     }
 
     /** Removes one episode of a user-created podcast, and the files that came with it. */
-    suspend fun deleteLocalEpisode(episodeId: Long) {
-        val episode = episodeDao.getById(episodeId) ?: return
+    suspend fun deleteLocalEpisode(episodeId: Long): Unit = withContext(Dispatchers.IO) {
+        val episode = episodeDao.getById(episodeId) ?: return@withContext
         downloadStore.delete(episode.downloadPath)
         localStore.deleteOwned(episode.audioUrl)
         localStore.deleteOwned(episode.imageUrl)
@@ -244,19 +255,19 @@ class PodcastRepository(
      * for a local episode, which has no other source to fall back on, so "deleting the download"
      * there means removing the episode outright (see [deleteLocalEpisode]).
      */
-    suspend fun deleteDownload(episodeId: Long) {
-        val episode = episodeDao.getById(episodeId) ?: return
+    suspend fun deleteDownload(episodeId: Long): Unit = withContext(Dispatchers.IO) {
+        val episode = episodeDao.getById(episodeId) ?: return@withContext
         val podcast = podcastDao.getById(episode.podcastId)
         if (podcast?.isLocal == true) {
             deleteLocalEpisode(episodeId)
-            return
+            return@withContext
         }
         downloadStore.delete(episode.downloadPath)
         episodeDao.setDownload(episodeId, null, 0, 0, false)
     }
 
     /** Only ever touches real downloads — a local episode's file is its only copy, not a cache. */
-    suspend fun deleteAllDownloads() {
+    suspend fun deleteAllDownloads() = withContext(Dispatchers.IO) {
         for (episode in episodeDao.getDownloadedFromFeeds()) {
             downloadStore.delete(episode.downloadPath)
             episodeDao.setDownload(episode.id, null, 0, 0, false)
@@ -267,7 +278,7 @@ class PodcastRepository(
      * Drops files in the download directory that no episode row points at any more (left behind by
      * an unsubscribe or a crash mid-download), and clears rows whose file has vanished.
      */
-    suspend fun pruneDownloads(activePaths: () -> Collection<String> = ::emptyList) {
+    suspend fun pruneDownloads(activePaths: () -> Collection<String> = ::emptyList) = withContext(Dispatchers.IO) {
         markLocalEpisodesDownloaded()
         val downloaded = episodeDao.getDownloaded()
         val known = downloaded.mapNotNull { it.downloadPath }
@@ -307,13 +318,13 @@ class PodcastRepository(
         queueDao.observeQueueSources().distinctUntilChanged()
 
     /** Append an episode to the end of the queue (no-op if already queued). */
-    suspend fun addToQueue(episodeId: Long) {
+    suspend fun addToQueue(episodeId: Long) = queueWrite.withLock {
         val end = queueDao.maxPosition() ?: 0L
         queueDao.insert(QueueItem(episodeId, end + 1))
     }
 
     /** Move an episode to the front of the queue so it plays next. */
-    suspend fun playNext(episodeId: Long) {
+    suspend fun playNext(episodeId: Long) = queueWrite.withLock {
         val front = queueDao.minPosition() ?: 0L
         // Re-insert at the front; remove first so an already-queued episode moves rather than sticks.
         queueDao.remove(episodeId)
@@ -330,7 +341,7 @@ class PodcastRepository(
      * Undo a queue change: put the episode back exactly where [slot] had it, or take it out again
      * when it wasn't queued before ([slot] null).
      */
-    suspend fun restoreQueueSlot(episodeId: Long, slot: QueueItem?) {
+    suspend fun restoreQueueSlot(episodeId: Long, slot: QueueItem?) = queueWrite.withLock {
         queueDao.remove(episodeId)
         if (slot != null) queueDao.insert(slot)
     }
@@ -361,12 +372,14 @@ class PodcastRepository(
             episodeDao.newerUnplayed(current.podcastId, current.pubDate, current.id)
         }
         if (newer.isEmpty()) return
-        val alreadyQueued = queueDao.getAll().mapTo(HashSet()) { it.episodeId }
-        var position = queueDao.maxPosition() ?: 0L
-        val toAdd = newer
-            .filter { it.id != currentEpisodeId && it.id !in alreadyQueued }
-            .map { QueueItem(it.id, ++position) }
-        if (toAdd.isNotEmpty()) queueDao.insertAll(toAdd)
+        queueWrite.withLock {
+            val alreadyQueued = queueDao.getAll().mapTo(HashSet()) { it.episodeId }
+            var position = queueDao.maxPosition() ?: 0L
+            val toAdd = newer
+                .filter { it.id != currentEpisodeId && it.id !in alreadyQueued }
+                .map { QueueItem(it.id, ++position) }
+            if (toAdd.isNotEmpty()) queueDao.insertAll(toAdd)
+        }
     }
 
     /**
@@ -416,20 +429,25 @@ class PodcastRepository(
             chaptersClient.fetch(url).also {
                 if (it.isNotEmpty()) episodeDao.updateChapters(episodeId, it)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
     }
 
+    /**
+     * Writes only the feed-owned columns: [existing] was read before a network fetch, and writing the
+     * whole row back would undo anything the user changed meanwhile (e.g. reverse Up Next).
+     */
     private suspend fun updatePodcastFromFeed(existing: Podcast, parsed: ParsedFeed) {
-        podcastDao.update(
-            existing.copy(
-                title = parsed.title ?: existing.title,
-                author = parsed.author ?: existing.author,
-                description = parsed.description ?: existing.description,
-                artworkUrl = parsed.imageUrl ?: existing.artworkUrl,
-                lastRefreshed = System.currentTimeMillis(),
-            ),
+        podcastDao.updateFromFeed(
+            id = existing.id,
+            title = parsed.title ?: existing.title,
+            author = parsed.author ?: existing.author,
+            description = parsed.description ?: existing.description,
+            artworkUrl = parsed.imageUrl ?: existing.artworkUrl,
+            lastRefreshed = System.currentTimeMillis(),
         )
     }
 

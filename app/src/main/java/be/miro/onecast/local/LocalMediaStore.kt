@@ -141,7 +141,7 @@ class LocalMediaStore(context: Context) {
         if (fromName != null && fromName.length in 1..4 && fromName.all { it.isLetterOrDigit() }) {
             return fromName.lowercase()
         }
-        val mimeType = appContext.contentResolver.getType(uri)
+        val mimeType = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
         return mimeType?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) } ?: fallback
     }
 
