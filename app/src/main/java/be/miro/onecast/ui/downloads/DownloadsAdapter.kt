@@ -16,6 +16,7 @@ import be.miro.onecast.download.DownloadState
 import be.miro.onecast.download.DownloadTask
 import be.miro.onecast.ui.Format
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 
 /**
@@ -28,6 +29,7 @@ class DownloadsAdapter(
     private val onDelete: (EpisodeWithPodcast) -> Unit,
     private val onCancel: (DownloadTask) -> Unit,
     private val onRetry: (DownloadTask) -> Unit,
+    private val onShare: (EpisodeWithPodcast) -> Unit,
 ) : ListAdapter<DownloadRow, RecyclerView.ViewHolder>(DIFF) {
 
     override fun getItemViewType(position: Int): Int =
@@ -109,6 +111,10 @@ class DownloadsAdapter(
             subtitle.text = buildSubtitle(item)
             loadArt(art, episode.imageUrl ?: item.podcastArtwork)
             itemView.setOnClickListener { onPlay(item) }
+            itemView.setOnLongClickListener {
+                onShare(item)
+                true
+            }
             delete.setOnClickListener { onDelete(item) }
         }
 
@@ -130,7 +136,7 @@ class DownloadsAdapter(
     private fun loadArt(view: ImageView, url: String?) {
         Glide.with(view)
             .load(url)
-            .transform(RoundedCorners(16))
+            .transform(CenterCrop(), RoundedCorners(view.resources.getDimensionPixelSize(R.dimen.radius_sm)))
             .placeholder(R.drawable.bg_art_placeholder)
             .into(view)
     }

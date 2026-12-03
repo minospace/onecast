@@ -1,6 +1,11 @@
 package be.miro.onecast.playback
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -9,6 +14,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -18,13 +24,19 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import be.miro.onecast.OnecastApp
+import be.miro.onecast.data.QueuedSource
 import be.miro.onecast.widget.WidgetState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -87,6 +99,12 @@ class PlaybackService : MediaSessionService() {
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Hold a CPU (and Wi-Fi) wake lock while playing. Without it the device is free to sleep
+            // with the screen off once the loader goes idle — which a local file reaches within
+            // seconds, having buffered the whole look-ahead from disk — and playback silently stops
+            // until the app is reopened. NETWORK covers local files too; the locks are only held
+            // while actually playing.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             // The user-configured skip amounts drive the notification / lock-screen seek buttons.
             // The in-app controls seek by the latest value directly (see PlayerConnection), so they
             // stay in sync even while this (long-lived) service keeps the increments it was built with.
@@ -95,12 +113,44 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(playerListener)
+        // A process killed mid-playback leaves the widget's snapshot saying "playing", which would
+        // make its button show Pause (and do the opposite). Nothing is playing in a fresh service.
+        WidgetState.read(this)?.takeIf { it.isPlaying }?.let { s ->
+            WidgetState.update(
+                this, s.episodeId, s.title, s.podcastTitle, s.artworkUrl,
+                isPlaying = false, positionMs = s.positionMs, durationMs = s.durationMs,
+            )
+            WidgetState.notifyWidgets(this)
+        }
         // Wrap so a finished episode replays from the start when the user hits play again; a raw
         // Media3 player ignores play() in STATE_ENDED, which otherwise leaves every play button
         // (full player, mini-player, widget, notification) dead once an episode reaches the end.
         session = MediaSession.Builder(this, ReplayWhenEndedPlayer(player)).build()
         restoreLastEpisode(player)
-        startProgressLoop()
+        // Keep the head of Up Next lined up behind the current episode, re-checked whenever the
+        // queue changes (including a queued episode's download finishing or being deleted) or the
+        // player's playlist changes. collectLatest: a newer change supersedes a sync still waiting
+        // on the database.
+        scope.launch {
+            combine(
+                repository.observeQueueSources(),
+                upNextSyncRequests.onStart { emit(Unit) },
+            ) { sources, _ -> sources }.collectLatest { sources -> syncUpNext(player, sources) }
+        }
+        // The widget isn't refreshed while the screen is off (nobody can see it); catch it up the
+        // moment the screen comes back on so it never shows a stale position.
+        val screenOn = IntentFilter(Intent.ACTION_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenOnReceiver, screenOn, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenOnReceiver, screenOn)
+        }
+    }
+
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            session?.player?.let { pushWidgetState(it) }
+        }
     }
 
     /**
@@ -132,6 +182,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         progressJob?.cancel()
+        runCatching { unregisterReceiver(screenOnReceiver) }
         session?.let { saveCurrentPosition(it.player) }
         session?.run {
             player.removeListener(playerListener)
@@ -143,14 +194,123 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
+    /** Nudges [syncUpNext] to run again with the queue as it stands. */
+    private val upNextSyncRequests = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Resume positions of episodes lined up by [syncUpNext], applied once the player reaches them. */
+    private val upNextStartPositions = mutableMapOf<Long, Long>()
+
+    /**
+     * Keeps the head of the Up Next queue loaded as the player's *next* media item, so that when the
+     * current episode finishes ExoPlayer moves straight on to it.
+     *
+     * The alternative — waiting for [Player.STATE_ENDED] and loading the next episode then — breaks
+     * with the screen off: Media3 drops this service out of the foreground the moment playback ends,
+     * and Android 12+ won't let a backgrounded app bring it back, so the next episode starts in a
+     * plain background service that the system stops (or freezes) a minute or two later. Moving
+     * between playlist items never leaves the playing state, so the foreground service survives.
+     *
+     * The playlist is kept to at most [current, next]; [onAdvancedToQueued] trims what's behind.
+     */
+    private suspend fun syncUpNext(player: Player, queue: List<QueuedSource>) {
+        val currentId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        // Already finished: a new item after it would start playing on its own (playWhenReady is
+        // still set), long after the user stopped listening. [advanceToQueuedEpisode] covers it.
+        if (player.playbackState == Player.STATE_ENDED) return
+        val nextSource = queue.firstOrNull { it.episodeId != currentId }
+        if (nextSource == null) {
+            dropItemsAfterCurrent(player)
+            return
+        }
+        val nextId = nextSource.episodeId
+        // Already lined up from the same source. A download that finished (or was deleted) since
+        // means the item points at the wrong place — a stream when there's now a file, or a file
+        // that's gone — so it's rebuilt rather than left to fail at the handover.
+        if (lineUpNextId(player) == nextId && linedUpDownloadPath == nextSource.downloadPath) return
+        val next = repository.getEpisode(nextId)
+        val podcast = next?.let { repository.getPodcast(it.podcastId) }
+        // The player may have moved on while the database was read.
+        if (MediaItems.episodeId(player.currentMediaItem) != currentId) return
+        dropItemsAfterCurrent(player)
+        if (next == null) return
+        upNextStartPositions[nextId] = if (next.isPlayed) 0L else next.positionMs
+        // Recorded as the queue reported it (not as just read), so the re-check that this very
+        // playlist edit triggers matches at once instead of rebuilding the item again.
+        linedUpDownloadPath = nextSource.downloadPath
+        player.addMediaItem(
+            MediaItems.fromEpisode(next, podcast, loadVideo = next.hasVideo && settings.preloadVideo),
+        )
+    }
+
+    /** The download path the lined-up item was built with (see [syncUpNext]). */
+    private var linedUpDownloadPath: String? = null
+
+    private fun lineUpNextId(player: Player): Long? {
+        val index = player.currentMediaItemIndex + 1
+        if (index >= player.mediaItemCount) return null
+        return MediaItems.episodeId(player.getMediaItemAt(index))
+    }
+
+    private fun dropItemsAfterCurrent(player: Player) {
+        val after = player.currentMediaItemIndex + 1
+        if (after < player.mediaItemCount) player.removeMediaItems(after, player.mediaItemCount)
+    }
+
+    /**
+     * The player moved into the episode [syncUpNext] lined up: by itself when the last one finished
+     * ([finished]), or because the user skipped ahead from the notification / headset. It's now the
+     * current episode, so it leaves the queue, and the finished one is marked played.
+     */
+    private fun onAdvancedToQueued(player: Player, item: MediaItem, previousId: Long, finished: Boolean) {
+        val episodeId = MediaItems.episodeId(item) ?: return
+        player.removeMediaItems(0, player.currentMediaItemIndex)
+        VideoMode.advanced(player, item, settings.preloadVideo)
+        val startAt = upNextStartPositions.remove(episodeId) ?: 0L
+        if (startAt > 0) player.seekTo(startAt)
+        scope.launch {
+            if (finished && previousId >= 0) repository.setPlayed(previousId, true)
+            repository.removeFromQueue(episodeId)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val episodeId = MediaItems.episodeId(mediaItem) ?: -1L
+            val previousId = settings.lastEpisodeId
+            val player = session?.player
+            if (mediaItem != null && player != null && player.currentMediaItemIndex > 0 &&
+                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+            ) {
+                onAdvancedToQueued(
+                    player, mediaItem, previousId,
+                    finished = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                )
+            }
+            upNextSyncRequests.tryEmit(Unit)
             // A new episode is always listened to, never watched. Guarded on the id because
             // switching the *same* episode between its audio and video file also lands here.
             if (episodeId != settings.lastEpisodeId) VideoMode.reset()
             // Remember what's loaded so it survives the service being killed while paused.
             settings.lastEpisodeId = episodeId
+            // Unloaded rather than swapped — the episode was deleted out from under the player.
+            // Nothing else pushes widget state for a null item, so the widget would otherwise keep
+            // offering to play something that no longer exists.
+            if (mediaItem == null) {
+                WidgetState.clear(applicationContext)
+                WidgetState.notifyWidgets(applicationContext)
+            }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            // The playlist was replaced or edited. Usually that also moves to another item (and
+            // onMediaItemTransition re-syncs), but replacing the current episode with an identical
+            // item — the user starting the episode that's already loaded — reports no transition,
+            // and would silently drop the episode lined up behind it.
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) upNextSyncRequests.tryEmit(Unit)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -158,8 +318,40 @@ class PlaybackService : MediaSessionService() {
             session?.player?.let { VideoMode.recoverFromError(it, error) }
         }
 
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            val player = session?.player ?: return
+            val oldId = MediaItems.episodeId(oldPosition.mediaItem)
+            val newId = MediaItems.episodeId(newPosition.mediaItem)
+            if (oldId != null && oldId != newId) {
+                // Leaving an episode for another one (a new pick, or Next from the notification):
+                // keep the exact spot it was left at — the periodic save can be seconds behind. A
+                // finished one was already marked played and reset to the start.
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && oldId != endedEpisodeId) {
+                    persistPosition(oldId, oldPosition.positionMs, 0L)
+                }
+            } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                // A seek while paused is otherwise never saved (saves follow play/pause and the
+                // while-playing loop), and the widget's progress bar would stay where it was.
+                saveCurrentPosition(player)
+                pushWidgetState(player, progressOnly = true)
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            session?.player?.let { saveCurrentPosition(it); pushWidgetState(it) }
+            session?.player?.let { player ->
+                if (isPlaying && MediaItems.episodeId(player.currentMediaItem) == endedEpisodeId) {
+                    endedEpisodeId = -1L // replaying it: its position counts again
+                }
+                saveCurrentPosition(player)
+                pushWidgetState(player)
+            }
+            // Periodic saving only matters while the position is moving; a paused player is saved
+            // once, right here, and then left alone instead of waking up every few seconds.
+            if (isPlaying) startProgressLoop() else stopProgressLoop()
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -170,6 +362,7 @@ class PlaybackService : MediaSessionService() {
             if (playbackState != Player.STATE_ENDED) return
             val player = session?.player ?: return
             val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+            endedEpisodeId = episodeId
             scope.launch {
                 repository.setPlayed(episodeId, true)
                 advanceToQueuedEpisode(player)
@@ -178,8 +371,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * Autoplay the next episode from the Up Next queue once the current one finishes. With an empty
-     * queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can replay it.
+     * Fallback for when nothing was lined up in time (see [syncUpNext]) — e.g. an episode queued in
+     * the last seconds: autoplay the head of Up Next once the current episode has ended. With an
+     * empty queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can
+     * replay it.
      */
     private suspend fun advanceToQueuedEpisode(player: Player) {
         // The user may have loaded something else between the episode ending and this running; only
@@ -197,8 +392,12 @@ class PlaybackService : MediaSessionService() {
         player.play()
     }
 
-    /** Mirrors the player's current episode + playing state for the home-screen widget. */
-    private fun pushWidgetState(player: Player) {
+    /**
+     * Mirrors the player's current episode + playing state for the home-screen widget. With
+     * [progressOnly], only the position moved, so the widget gets a light partial update instead of
+     * a full re-render (which ships the artwork bitmap across to the launcher again).
+     */
+    private fun pushWidgetState(player: Player, progressOnly: Boolean = false) {
         val item = player.currentMediaItem ?: return
         val episodeId = MediaItems.episodeId(item) ?: return
         val metadata = player.mediaMetadata
@@ -212,23 +411,34 @@ class PlaybackService : MediaSessionService() {
             positionMs = player.currentPosition,
             durationMs = player.duration.takeIf { it > 0 } ?: 0L,
         )
-        WidgetState.notifyWidgets(applicationContext)
+        WidgetState.notifyWidgets(applicationContext, progressOnly)
     }
 
     private fun startProgressLoop() {
+        if (progressJob?.isActive == true) return
+        val power = getSystemService(PowerManager::class.java)
         progressJob = scope.launch {
             while (isActive) {
                 delay(PROGRESS_SAVE_INTERVAL_MS)
-                session?.player?.let {
-                    if (it.isPlaying) {
-                        saveCurrentPosition(it)
-                        // Keep the home-screen widget's progress bar advancing while playing.
-                        pushWidgetState(it)
-                    }
-                }
+                val player = session?.player ?: break
+                if (!player.isPlaying) break
+                saveCurrentPosition(player)
+                // Keep the home-screen widget's progress bar advancing — but only while someone can
+                // see it. Playback holds a wake lock, so with the screen off this loop keeps running
+                // and would otherwise have the launcher redraw an invisible widget every 5 seconds
+                // for the whole episode. [screenOnReceiver] catches the widget up on screen-on.
+                if (power?.isInteractive != false) pushWidgetState(player, progressOnly = true)
             }
         }
     }
+
+    private fun stopProgressLoop() {
+        progressJob?.cancel()
+        progressJob = null
+    }
+
+    /** The episode that last played to its end, whose position must not be written back. */
+    private var endedEpisodeId = -1L
 
     /** Reads playback position on the player thread, then persists off the main thread. */
     private fun saveCurrentPosition(player: Player) {
@@ -238,7 +448,16 @@ class PlaybackService : MediaSessionService() {
         // STATE_ENDED) clears this too, but the two writes race, so make this one authoritative.
         val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
         val duration = player.duration.takeIf { it > 0 } ?: 0L
-        scope.launch {
+        persistPosition(episodeId, position, duration)
+    }
+
+    /**
+     * On the app's scope, not this service's: the save from [onDestroy] would otherwise be
+     * cancelled along with the service scope before it ever ran.
+     */
+    private fun persistPosition(episodeId: Long, position: Long, duration: Long) {
+        val repository = repository
+        (application as OnecastApp).appScope.launch {
             repository.savePosition(episodeId, position)
             if (duration > 0) repository.saveDurationIfUnknown(episodeId, duration)
         }

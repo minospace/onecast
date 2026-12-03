@@ -33,11 +33,17 @@ class DownloadStore(context: Context) {
         if (file.exists()) file.delete()
     }
 
-    /** Deletes every file in the download directory that isn't in [keepPaths] (orphans, leftovers). */
+    /**
+     * Deletes every file in the download directory that isn't in [keepPaths] (orphans, leftovers).
+     * Anything written in the last few minutes is spared: a download can finish and be renamed into
+     * place after [keepPaths] was read but before its row records it, and a real orphan will still
+     * be there for the next sweep.
+     */
     fun deleteExcept(keepPaths: Collection<String>) {
         val keep = keepPaths.toHashSet()
+        val cutoff = System.currentTimeMillis() - RECENT_GRACE_MS
         directory.listFiles()?.forEach { file ->
-            if (file.absolutePath !in keep) file.delete()
+            if (file.absolutePath !in keep && file.lastModified() < cutoff) file.delete()
         }
     }
 
@@ -57,5 +63,6 @@ class DownloadStore(context: Context) {
 
     private companion object {
         const val DIR_NAME = "downloads"
+        const val RECENT_GRACE_MS = 10 * 60 * 1000L
     }
 }

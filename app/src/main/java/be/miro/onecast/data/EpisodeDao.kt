@@ -4,12 +4,18 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface EpisodeDao {
 
-    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY pubDate DESC")
+    /**
+     * Newest first. Episodes that share a publication date (an audiobook whose chapters were all
+     * published at once, or a feed without parseable dates) fall back to the order they were added,
+     * the same total order [newerUnplayed]/[olderUnplayed] walk, so "next" matches the list.
+     */
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId ORDER BY pubDate DESC, id DESC")
     fun observeForPodcast(podcastId: Long): Flow<List<Episode>>
 
     @Query("SELECT * FROM episodes WHERE id = :id")
@@ -19,18 +25,46 @@ interface EpisodeDao {
     suspend fun getById(id: Long): Episode?
 
     /**
-     * Unplayed episodes of a podcast published after [afterPubDate], oldest first — the newer
-     * episodes to line up chronologically behind the one the user just started.
+     * Unplayed episodes of a podcast that come after the one at ([pubDate], [id]), oldest first —
+     * the newer episodes to line up behind the one the user just started. Ties on the date are
+     * broken by id (the order the feed listed them in): audiobook feeds often publish every chapter
+     * with the same timestamp, and a strict date comparison would then find nothing to queue.
      */
     @Query(
         "SELECT * FROM episodes WHERE podcastId = :podcastId AND isPlayed = 0 " +
-            "AND pubDate > :afterPubDate ORDER BY pubDate ASC, id ASC",
+            "AND (pubDate > :pubDate OR (pubDate = :pubDate AND id > :id)) " +
+            "ORDER BY pubDate ASC, id ASC",
     )
-    suspend fun newerUnplayed(podcastId: Long, afterPubDate: Long): List<Episode>
+    suspend fun newerUnplayed(podcastId: Long, pubDate: Long, id: Long): List<Episode>
+
+    /**
+     * Unplayed episodes of a podcast that come before the one at ([pubDate], [id]), newest first —
+     * what a podcast with "reverse Up Next" lines up behind the one the user just started.
+     */
+    @Query(
+        "SELECT * FROM episodes WHERE podcastId = :podcastId AND isPlayed = 0 " +
+            "AND (pubDate < :pubDate OR (pubDate = :pubDate AND id < :id)) " +
+            "ORDER BY pubDate DESC, id DESC",
+    )
+    suspend fun olderUnplayed(podcastId: Long, pubDate: Long, id: Long): List<Episode>
+
+    /**
+     * The newest publication date in a podcast, or null when it has no episodes. Used to stamp
+     * freshly imported local files so they land after everything already there, in pick order.
+     */
+    @Query("SELECT MAX(pubDate) FROM episodes WHERE podcastId = :podcastId")
+    suspend fun maxPubDate(podcastId: Long): Long?
 
     /** Only new items are written; existing (podcastId, guid) rows are kept as-is. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(episodes: List<Episode>): List<Long>
+
+    /**
+     * Drops a single episode. Only ever used on a local podcast's episodes — a feed episode would
+     * come straight back on the next refresh. The queue row goes with it (foreign key cascade).
+     */
+    @Query("DELETE FROM episodes WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     /** Marking played also clears the resume position so it won't auto-resume. */
     @Query(
@@ -75,11 +109,68 @@ interface EpisodeDao {
     @Query("UPDATE episodes SET videoUrl = :videoUrl WHERE podcastId = :podcastId AND guid = :guid AND videoUrl IS NULL")
     suspend fun backfillVideo(podcastId: Long, guid: String, videoUrl: String?)
 
+    /**
+     * Follows a feed that moved its enclosures (a host migration keeps the guids but changes every
+     * URL; signed CDN links expire), so older episodes don't stay pinned to dead links.
+     */
+    @Query(
+        "UPDATE episodes SET audioUrl = :audioUrl WHERE podcastId = :podcastId AND guid = :guid " +
+            "AND audioUrl != :audioUrl",
+    )
+    suspend fun refreshAudioUrl(podcastId: Long, guid: String, audioUrl: String)
+
+    @Query(
+        "UPDATE episodes SET videoUrl = :videoUrl WHERE podcastId = :podcastId AND guid = :guid " +
+            "AND videoUrl IS NOT NULL AND videoUrl != :videoUrl",
+    )
+    suspend fun refreshVideoUrl(podcastId: Long, guid: String, videoUrl: String)
+
+    /**
+     * Writes a freshly parsed feed: inserts the new episodes, then backfills chapter/image/video
+     * info onto the ones that already existed. One transaction rather than one per statement — a
+     * feed with hundreds of items otherwise costs hundreds of separate commits (each a disk sync)
+     * on every refresh, and wakes every observer of the table between them.
+     */
+    @Transaction
+    suspend fun insertAndBackfill(podcastId: Long, episodes: List<Episode>) {
+        insertAll(episodes)
+        for (e in episodes) {
+            if (e.chapters.isNotEmpty() || e.chaptersUrl != null) {
+                backfillChapters(podcastId, e.guid, e.chapters, e.chaptersUrl)
+            }
+            if (e.imageUrl != null) backfillImage(podcastId, e.guid, e.imageUrl)
+            if (e.videoUrl != null) {
+                backfillVideo(podcastId, e.guid, e.videoUrl)
+                refreshVideoUrl(podcastId, e.guid, e.videoUrl)
+            }
+            if (e.audioUrl.isNotBlank()) refreshAudioUrl(podcastId, e.guid, e.audioUrl)
+        }
+    }
+
+    // ── Backup ─────────────────────────────────────────────────────────────
+
+    /**
+     * Every feed episode carrying state worth backing up: played, part-way through, or in Up Next.
+     * Untouched episodes are left out — the feed brings them back on the next refresh.
+     */
+    @Query(
+        "SELECT e.* FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE p.isLocal = 0 AND (e.isPlayed = 1 OR e.positionMs > 0 " +
+            "OR e.id IN (SELECT episodeId FROM queue))",
+    )
+    suspend fun getWithStateForBackup(): List<Episode>
+
+    @Query("SELECT id FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
+    suspend fun idForGuid(podcastId: Long, guid: String): Long?
+
+    @Query("UPDATE episodes SET isPlayed = :played, positionMs = :positionMs WHERE id = :id")
+    suspend fun setPlayState(id: Long, played: Boolean, positionMs: Long)
+
     // ── Downloads ──────────────────────────────────────────────────────────
 
     /** Downloaded episodes, newest download first, each carrying its podcast title + artwork. */
     @Query(
-        "SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtwork " +
+        "SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtwork, p.isLocal AS podcastIsLocal " +
             "FROM episodes e " +
             "INNER JOIN podcasts p ON e.podcastId = p.id " +
             "WHERE e.downloadPath IS NOT NULL " +
@@ -93,6 +184,24 @@ interface EpisodeDao {
 
     @Query("SELECT * FROM episodes WHERE downloadPath IS NOT NULL")
     suspend fun getDownloaded(): List<Episode>
+
+    /**
+     * Downloaded episodes of a real feed — excludes local podcasts' own files, which are always
+     * "downloaded" (they have no other source) rather than an offline copy of something that can
+     * be re-fetched. Used to bulk-delete only what bulk deletion actually means for.
+     */
+    @Query(
+        "SELECT e.* FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.downloadPath IS NOT NULL AND p.isLocal = 0",
+    )
+    suspend fun getDownloadedFromFeeds(): List<Episode>
+
+    /** Local podcasts' episodes not yet marked "downloaded" — added before local files counted as one. */
+    @Query(
+        "SELECT e.* FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.downloadPath IS NULL AND p.isLocal = 1",
+    )
+    suspend fun getLocalNotMarkedDownloaded(): List<Episode>
 
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND downloadPath IS NOT NULL")
     suspend fun getDownloadedForPodcast(podcastId: Long): List<Episode>

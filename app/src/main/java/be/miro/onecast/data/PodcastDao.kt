@@ -31,6 +31,27 @@ interface PodcastDao {
     @Update
     suspend fun update(podcast: Podcast)
 
+    /** A feed refresh: the feed's own fields only, so user settings on the row are left alone. */
+    @Query(
+        "UPDATE podcasts SET title = :title, author = :author, description = :description, " +
+            "artworkUrl = :artworkUrl, lastRefreshed = :lastRefreshed WHERE id = :id",
+    )
+    suspend fun updateFromFeed(
+        id: Long,
+        title: String,
+        author: String?,
+        description: String?,
+        artworkUrl: String?,
+        lastRefreshed: Long,
+    )
+
+    /** Stamps a refresh that found the feed unchanged, so it isn't re-checked until it's stale again. */
+    @Query("UPDATE podcasts SET lastRefreshed = :time WHERE id = :id")
+    suspend fun setLastRefreshed(id: Long, time: Long)
+
+    @Query("UPDATE podcasts SET reverseQueue = :reverse WHERE id = :id")
+    suspend fun setReverseQueue(id: Long, reverse: Boolean)
+
     @Query("DELETE FROM podcasts WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

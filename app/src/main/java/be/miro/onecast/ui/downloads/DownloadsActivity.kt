@@ -18,8 +18,11 @@ import be.miro.onecast.data.EpisodeWithPodcast
 import be.miro.onecast.databinding.ActivityDownloadsBinding
 import be.miro.onecast.download.DownloadTask
 import be.miro.onecast.ui.Format
+import be.miro.onecast.ui.GroupedListDecoration
 import be.miro.onecast.ui.MediaActivity
 import be.miro.onecast.ui.player.PlayerActivity
+import be.miro.onecast.ui.shareDownloadedEpisode
+import be.miro.onecast.ui.showDestructive
 import kotlinx.coroutines.launch
 
 /** Every downloaded episode, plus whatever is downloading right now. */
@@ -35,7 +38,6 @@ class DownloadsActivity : MediaActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityDownloadsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        applyAmoledBackground(binding.toolbarLayout)
 
         binding.toolbarLayout.setNavigationButtonAsBack()
 
@@ -45,11 +47,22 @@ class DownloadsActivity : MediaActivity() {
             onCancel = { downloads.cancel(it.episodeId) },
             // Retry what the user originally asked for, video choice included.
             onRetry = { downloads.enqueue(it.episodeId, it.includeVideo) },
+            onShare = { shareDownloadedEpisode(this, it.episode) },
         )
         binding.downloadList.layoutManager = LinearLayoutManager(this)
         binding.downloadList.adapter = adapter
+        // Downloads in flight and finished downloads are two groups. Hairlines start past the
+        // artwork: row padding + 52dp art + 16dp gap.
+        val density = resources.displayMetrics.density
+        val dividerInset = resources.getDimensionPixelSize(R.dimen.row_padding_horizontal) + ((52 + 16) * density).toInt()
+        binding.downloadList.addItemDecoration(
+            GroupedListDecoration(this, dividerInset) { position ->
+                adapter.currentList.getOrNull(position)?.javaClass
+            },
+        )
 
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
+        binding.miniPlayer.reserveSpaceIn(binding.downloadList)
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
         observe()
@@ -78,8 +91,16 @@ class DownloadsActivity : MediaActivity() {
         val rows = active.map { DownloadRow.Active(it) } + finished.map { DownloadRow.Finished(it) }
         adapter.submitList(rows)
         binding.emptyView.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        invalidateOptionsMenu()
+        // render() runs on every download progress tick; rebuilding the menu each time is wasted
+        // work and makes an open overflow menu flicker. Only when the bulk action's visibility flips.
+        val canDeleteAll = finished.any { !it.podcastIsLocal }
+        if (canDeleteAll != menuCanDeleteAll) {
+            menuCanDeleteAll = canDeleteAll
+            invalidateOptionsMenu()
+        }
     }
+
+    private var menuCanDeleteAll: Boolean? = null
 
     private fun play(item: EpisodeWithPodcast) {
         lifecycleScope.launch {
@@ -91,22 +112,47 @@ class DownloadsActivity : MediaActivity() {
         }
     }
 
+    /**
+     * A real download can be deleted and re-fetched later; a local episode's file is its only
+     * copy, so "deleting" it here is the same permanent removal as on the podcast screen.
+     */
     private fun confirmDelete(item: EpisodeWithPodcast) {
+        if (item.podcastIsLocal) {
+            confirmRemoveLocalEpisode(item)
+            return
+        }
         AlertDialog.Builder(this)
-            .setTitle(R.string.downloads_delete)
+            .setTitle(R.string.downloads_delete_title)
             .setMessage(getString(R.string.downloads_delete_message, item.episode.title))
-            .setPositiveButton(R.string.downloads_delete) { _, _ ->
+            .setPositiveButton(R.string.delete) { _, _ ->
                 lifecycleScope.launch {
-                    repository.deleteDownload(item.episode.id)
+                    deleteDownloadKeepingPlayback(item.episode.id)
                     toast(getString(R.string.downloads_deleted))
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .setNegativeButton(R.string.cancel, null)
+            .showDestructive()
+    }
+
+    private fun confirmRemoveLocalEpisode(item: EpisodeWithPodcast) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.custom_episode_remove_title, item.episode.title))
+            .setMessage(R.string.custom_episode_remove_message)
+            .setPositiveButton(R.string.remove) { _, _ ->
+                lifecycleScope.launch {
+                    // The file goes with it, so don't leave the player pointing at it.
+                    if (playerConnection.isCurrent(item.episode.id)) playerConnection.clear()
+                    repository.deleteLocalEpisode(item.episode.id)
+                    toast(getString(R.string.custom_episode_removed))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showDestructive()
     }
 
     private fun openPlayer() {
         val intent = Intent(this, PlayerActivity::class.java)
+        intent.sourceBounds = binding.miniPlayer.artScreenBounds()
         val options = ActivityOptionsCompat.makeSceneTransitionAnimation(
             this, binding.miniPlayer.artView, "player_art",
         )
@@ -119,7 +165,9 @@ class DownloadsActivity : MediaActivity() {
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        menu.findItem(R.id.action_delete_all_downloads)?.isVisible = finished.isNotEmpty()
+        // Local episodes aren't part of the bulk action (see confirmDeleteAll) — no point showing
+        // it when they're all that's downloaded.
+        menu.findItem(R.id.action_delete_all_downloads)?.isVisible = finished.any { !it.podcastIsLocal }
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -131,27 +179,22 @@ class DownloadsActivity : MediaActivity() {
         else -> super.onOptionsItemSelected(item)
     }
 
+    /** Only ever touches real downloads (see [PodcastRepository.deleteAllDownloads]). */
     private fun confirmDeleteAll() {
-        val count = finished.size
-        val bytes = finished.sumOf { it.episode.downloadSizeBytes }
+        val eligible = finished.filterNot { it.podcastIsLocal }
+        val count = eligible.size
+        val bytes = eligible.sumOf { it.episode.downloadSizeBytes }
         AlertDialog.Builder(this)
-            .setTitle(R.string.downloads_delete_all)
-            .setMessage(
-                resources.getQuantityString(
-                    R.plurals.downloads_delete_all_message,
-                    count,
-                    count,
-                    Format.fileSize(bytes),
-                ),
-            )
-            .setPositiveButton(R.string.downloads_delete) { _, _ ->
+            .setTitle(resources.getQuantityString(R.plurals.downloads_delete_all_title, count, count))
+            .setMessage(getString(R.string.downloads_delete_all_message, Format.fileSize(bytes)))
+            .setPositiveButton(R.string.delete) { _, _ ->
                 lifecycleScope.launch {
-                    repository.deleteAllDownloads()
+                    deleteAllDownloadsKeepingPlayback()
                     toast(getString(R.string.downloads_deleted_all))
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .setNegativeButton(R.string.cancel, null)
+            .showDestructive()
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

@@ -32,7 +32,7 @@ class PlayerConnection(
     var controller: MediaController? = null
         private set
 
-    /** Called on player state changes and ~2x/second while connected. */
+    /** Called on player state changes, plus ~2x/second while something is actually playing. */
     var onUpdate: (() -> Unit)? = null
 
     /**
@@ -43,17 +43,26 @@ class PlayerConnection(
     private var pendingAction: ((MediaController) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
+    // Only the moving seek bar needs a steady tick; everything else (play/pause, seeks, a new
+    // episode, buffering) arrives as a player event. So the tick runs only while playing — a paused
+    // player on screen would otherwise rebind the mini-player/player UI twice a second for nothing.
     private val ticker = object : Runnable {
         override fun run() {
             onUpdate?.invoke()
-            handler.postDelayed(this, PROGRESS_TICK_MS)
+            if (controller?.isPlaying == true) handler.postDelayed(this, PROGRESS_TICK_MS)
         }
     }
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             onUpdate?.invoke()
+            if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) updateTicker()
         }
+    }
+
+    private fun updateTicker() {
+        handler.removeCallbacks(ticker)
+        if (controller?.isPlaying == true) handler.postDelayed(ticker, PROGRESS_TICK_MS)
     }
 
     init {
@@ -66,13 +75,17 @@ class PlayerConnection(
         future = f
         f.addListener(
             {
+                // onStop may have released this future before it completed (a quick start/stop, e.g.
+                // rotating or backing out while the service binds). The listener still fires then;
+                // don't resurrect a connection — or a ticker — for an activity that's already stopped.
+                if (future !== f) return@addListener
                 controller = runCatching { f.get() }.getOrNull()?.also {
                     it.addListener(playerListener)
                     pendingAction?.invoke(it)
                 }
                 pendingAction = null
                 onUpdate?.invoke()
-                handler.post(ticker)
+                updateTicker()
             },
             ContextCompat.getMainExecutor(context),
         )
@@ -114,6 +127,27 @@ class PlayerConnection(
     /** True if the controller is currently playing the given episode id. */
     fun isCurrent(episodeId: Long): Boolean =
         controller?.currentMediaItem?.mediaId == episodeId.toString()
+
+    /** The episode id the controller has loaded, or null. */
+    fun currentEpisodeId(): Long? = controller?.currentMediaItem?.mediaId?.toLongOrNull()
+
+    /**
+     * The current episode's downloaded file is about to be deleted: carry on from the stream at the
+     * same spot (and the same play/pause state) instead of failing at the next read of the file.
+     */
+    fun continueFromStream(episode: Episode, podcast: Podcast?) {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != episode.id.toString()) return
+        val streamed = episode.copy(downloadPath = null, downloadHasVideo = false)
+        VideoMode.load(c, streamed, podcast, c.currentPosition, context.appSettings.preloadVideo)
+    }
+
+    /** Unload whatever is playing. Used when the episode's file is about to be deleted. */
+    fun clear() {
+        val c = controller ?: return
+        c.pause()
+        c.clearMediaItems()
+    }
 
     fun togglePlayPause() = withController { c ->
         if (c.isPlaying) c.pause() else c.play()

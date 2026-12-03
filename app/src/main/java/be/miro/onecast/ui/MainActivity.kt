@@ -37,7 +37,6 @@ class MainActivity : MediaActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        applyAmoledBackground(binding.toolbarLayout)
 
         val spanCount = (resources.configuration.screenWidthDp / 120).coerceAtLeast(2)
         adapter = PodcastGridAdapter { PodcastActivity.start(this, it.id) }
@@ -45,16 +44,25 @@ class MainActivity : MediaActivity() {
         binding.podcastGrid.adapter = adapter
 
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
+        binding.miniPlayer.reserveSpaceIn(binding.podcastGrid)
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
-        requestNotificationPermissionIfNeeded()
+        // Only on a fresh start: a rotation or theme recreate would otherwise ask again right after
+        // the user said no.
+        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
         observe()
     }
 
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch {
+            // With auto-queue on, the episode after the current one belongs in Up Next. Checked
+            // before the refresh (instant) and again after it, in case the refresh brought it in.
+            val current = settings.lastEpisodeId
+            val queueNext = settings.autoQueueNewer && current != -1L
+            if (queueNext) repository.ensureNextEpisodeQueued(current)
             repository.refreshStalePodcasts()
+            if (queueNext) repository.ensureNextEpisodeQueued(current)
             // Once per process: clear out download files left behind by an unsubscribe or a crash,
             // and forget downloads whose file is gone.
             if (!prunedDownloads) {
@@ -90,6 +98,7 @@ class MainActivity : MediaActivity() {
     /** Open the full player, growing the artwork out of the mini-player as a shared element. */
     private fun openPlayer() {
         val intent = Intent(this, PlayerActivity::class.java)
+        intent.sourceBounds = binding.miniPlayer.artScreenBounds()
         val options = ActivityOptionsCompat.makeSceneTransitionAnimation(
             this, binding.miniPlayer.artView, "player_art",
         )

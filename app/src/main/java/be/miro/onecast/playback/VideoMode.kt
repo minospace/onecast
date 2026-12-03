@@ -1,6 +1,7 @@
 package be.miro.onecast.playback
 
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -57,6 +58,17 @@ object VideoMode {
             startPositionMs.coerceAtLeast(0),
         )
         player.prepare()
+    }
+
+    /**
+     * The player moved on by itself to an episode that was lined up behind the last one (see
+     * `PlaybackService.syncUpNext`): the same fresh start as [load], without reloading anything.
+     */
+    fun advanced(player: Player, item: MediaItem, preloadVideo: Boolean) {
+        showing = false
+        videoFailed = false
+        failureUnreported = false
+        setVideoTrackEnabled(player, MediaItems.hasVideo(item) && preloadVideo)
     }
 
     /** Start watching (or stop) whatever is loaded, loading the video part if it isn't already. */

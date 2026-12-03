@@ -1,9 +1,13 @@
 package be.miro.onecast.ui
 
-import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.util.SeslRoundedCorner
 import androidx.core.content.ContextCompat
@@ -12,12 +16,20 @@ import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.RecyclerView
+import be.miro.onecast.OnecastApp
 import be.miro.onecast.R
-import be.miro.onecast.appSettings
+import be.miro.onecast.backups
 import be.miro.onecast.data.AppSettings
+import be.miro.onecast.data.BackupManager
 import be.miro.onecast.databinding.ActivitySettingsBinding
+import be.miro.onecast.podcastRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** App settings, grouped into One UI preference sections. */
+/** App settings: each preference category is a rounded surface group on the page. */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
@@ -32,7 +44,6 @@ class SettingsActivity : AppCompatActivity() {
         binding.toolbarLayout.setNavigationButtonAsBack()
 
         amoledApplied = AmoledTheme.isActive(this)
-        AmoledTheme.apply(this, binding.toolbarLayout)
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
@@ -47,6 +58,18 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+
+        private val exportBackup = registerForActivityResult(
+            object : ActivityResultContracts.CreateDocument() {
+                // This activity version has no MIME-type constructor; set it on the intent instead.
+                override fun createIntent(context: android.content.Context, input: String) =
+                    super.createIntent(context, input).setType(BACKUP_MIME)
+            },
+        ) { uri -> uri?.let(::runExport) }
+
+        private val importBackup = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let(::confirmImport) }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             // Write into the same prefs file AppSettings reads, so changes reach playback directly.
@@ -68,56 +91,99 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            // Switches the cards on/off in pure-black mode; rebuild for instant feedback too.
-            findPreference<Preference>(AppSettings.KEY_AMOLED_SHOW_CARDS)?.setOnPreferenceChangeListener { _, _ ->
-                view?.post { activity?.recreate() }
-                true
-            }
-
             // The accent overlay is layered on in onCreate, so it only reaches a freshly inflated
             // screen; rebuild so this one recolours under the user straight away.
             findPreference<Preference>(AppSettings.KEY_EXPRESSIVE_COLOR)?.setOnPreferenceChangeListener { _, _ ->
                 view?.post { activity?.recreate() }
                 true
             }
+
+            findPreference<Preference>(KEY_APP_VERSION)?.summary = versionSummary()
+
+            findPreference<Preference>(KEY_BACKUP_EXPORT)?.setOnPreferenceClickListener {
+                val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                exportBackup.launch("onecast-backup-$date.json")
+                true
+            }
+            findPreference<Preference>(KEY_BACKUP_IMPORT)?.setOnPreferenceClickListener {
+                // Some file pickers don't tag .json as application/json, so offer generic files too.
+                importBackup.launch(arrayOf(BACKUP_MIME, "application/octet-stream", "text/*"))
+                true
+            }
+        }
+
+        // Backup work runs in the app scope so leaving Settings mid-way doesn't cut it short.
+
+        private fun runExport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    app.backups.export(app.contentResolver, uri)
+                    app.getString(R.string.backup_exported)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    app.getString(R.string.backup_export_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        private fun confirmImport(uri: Uri) {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.backup_import_confirm_title)
+                .setMessage(R.string.backup_import_confirm_message)
+                .setPositiveButton(R.string.backup_import_confirm) { _, _ -> runImport(uri) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        private fun runImport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    val result = app.backups.import(app.contentResolver, uri)
+                    // Restored settings may change the theme, and the summaries above show old values.
+                    activity?.recreate()
+                    // Newly added podcasts were stored as stale, so this fetches their full feeds.
+                    app.appScope.launch { app.podcastRepository.refreshStalePodcasts() }
+                    app.resources.getQuantityString(
+                        R.plurals.backup_imported,
+                        result.podcastsTotal,
+                        result.podcastsTotal,
+                        result.podcastsAdded,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: BackupManager.InvalidBackupException) {
+                    app.getString(R.string.backup_import_failed)
+                } catch (_: Exception) {
+                    app.getString(R.string.backup_import_read_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            }
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
-            val amoled = AmoledTheme.isActive(requireContext())
-            if (amoled && !requireContext().appSettings.amoledShowCards) {
-                flattenForAmoled()
-            } else {
-                applyCardStyle(pureBlack = amoled)
-            }
+            if (AmoledTheme.isActive(requireContext())) flattenForAmoled() else applyCardStyle()
         }
 
         /**
-         * Give each [androidx.preference.PreferenceCategory] the One UI 8.5 grouped-card look: a
-         * rounded card surface floating on the flat window background, its section label sitting in
-         * the gap above it, with a small gap to the screen edges on both sides. The SESL framework
-         * already draws this shape; the app just flattened the colours (see
-         * `sesl_round_and_bgcolor_*` → `app_content_background`). Restore them here, scoped to this
-         * screen:
+         * Give each [androidx.preference.PreferenceCategory] the design system's list-group look: a
+         * rounded `surface` card on the page, its section label sitting in the gap above it, inset
+         * by the 12dp screen gutter. The SESL framework already draws this shape, but paints its
+         * corners from the page-coloured `sesl_round_and_bgcolor_*`, so the colours are set here:
          *  - the RecyclerView background paints the card body behind the rows,
          *  - the fill below the last item is the window colour so the card ends and the surface
          *    shows through underneath,
          *  - the private rounded-corner painters are recoloured to the card so the corners match the
          *    body instead of vanishing (their colour is baked in from the flattened resource),
          *  - the category subheaders are painted the window colour so they read as gaps between cards.
-         *
-         * [pureBlack] is true when this is drawn over the AMOLED true-black surface (the
-         * "show grouped cards" override): the window colour used for gaps/fill must then be true
-         * black rather than the near-black night `app_content_background`, or the seam between the
-         * two would show.
          */
-        private fun applyCardStyle(pureBlack: Boolean) {
-            val card = ContextCompat.getColor(requireContext(), R.color.app_settings_card)
-            val window = if (pureBlack) {
-                Color.BLACK
-            } else {
-                ContextCompat.getColor(requireContext(), R.color.app_content_background)
-            }
+        private fun applyCardStyle() {
+            val card = ContextCompat.getColor(requireContext(), R.color.app_surface)
+            val window = ContextCompat.getColor(requireContext(), R.color.app_content_background)
             seslSetRoundedCorner(true)
             listView.setBackgroundColor(card)
             listView.seslSetFillBottomEnabled(true)
@@ -127,22 +193,21 @@ class SettingsActivity : AppCompatActivity() {
             // bounds — but the list's top is a gap (the first section label sits above the first
             // card), so painting those outer corners the card colour draws stray card-coloured arcs
             // in the gap above the first section. Paint them the window colour so they vanish into
-            // the background instead (most visible as grey arcs over the AMOLED true-black surface).
+            // the background instead.
             recolorRoundedCorner("mRoundedCorner", card)
             recolorRoundedCorner("mListRoundedCorner", window)
             recolorRoundedCorner("mSubheaderRoundedCorner", window)
             // The last card's bottom corners are rounded by the RecyclerView's *own* painter (used
             // with the fill-bottom fill), not the PreferenceFragment's. Its colour is baked in from
             // the theme's roundedCornerColor at construction and `seslSetFillBottomColor` doesn't
-            // touch it, so it stays the near-black window grey (#171717) — which shows as a grey
-            // corner cut under the last card on the AMOLED true-black surface. Repaint it the window
-            // colour so the last card rounds off cleanly into the background.
+            // touch it, so it could disagree with the page colour under the last card. Repaint it the
+            // window colour so the last card rounds off cleanly into the background.
             recolorListViewRoundedCorner(window)
             paintSubheaders(window)
             setCardSideMargins(resources.getDimensionPixelSize(R.dimen.settings_card_horizontal_margin))
         }
 
-        /** Pure-black mode: drop the cards so the list sits flat on the black surface. */
+        /** Pure-black mode: the cards turn black, so drop them and let the list sit flat on the page. */
         private fun flattenForAmoled() {
             seslSetRoundedCorner(false)
             listView.seslSetFillBottomEnabled(false)
@@ -190,7 +255,7 @@ class SettingsActivity : AppCompatActivity() {
         /**
          * Paint every category subheader [color] (or clear it with `null`), now and as rows recycle.
          * A category header tags its view "preferencecategory"; in card mode the window colour makes
-         * it a gap between cards, in pure-black mode a null background flattens it onto the surface.
+         * it a gap between cards, in pure-black mode a null background flattens it onto the page.
          */
         private fun paintSubheaders(color: Int?) {
             fun apply(view: View) {
@@ -207,12 +272,32 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
 
+        /** "2.10.0 (build 43)" — the release name plus the install's version code. */
+        private fun versionSummary(): String {
+            val context = requireContext()
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            return getString(R.string.settings_version_summary, info.versionName, code)
+        }
+
         /** Summarise the enabled speeds as a sorted, comma-separated list (e.g. "0.8×, 1.0×, 1.5×"). */
         private fun updateSpeedsSummary(pref: MultiSelectListPreference, values: Set<String>) {
             pref.summary = values.mapNotNull { it.toFloatOrNull() }
                 .sorted()
                 .joinToString(", ") { "${it}×" }
                 .ifEmpty { getString(R.string.settings_speeds_empty) }
+        }
+
+        private companion object {
+            const val KEY_APP_VERSION = "app_version"
+            const val KEY_BACKUP_EXPORT = "backup_export"
+            const val KEY_BACKUP_IMPORT = "backup_import"
+            const val BACKUP_MIME = "application/json"
         }
     }
 }

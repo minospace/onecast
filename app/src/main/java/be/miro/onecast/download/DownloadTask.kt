@@ -1,5 +1,7 @@
 package be.miro.onecast.download
 
+import java.util.concurrent.atomic.AtomicLong
+
 /** Where a download is in its (short) life. Finished downloads live in the database instead. */
 enum class DownloadState { QUEUED, RUNNING, FAILED }
 
@@ -20,7 +22,16 @@ data class DownloadTask(
     val totalBytes: Long = 0,
     /** Why it failed, for the Downloads row and the notification. */
     val error: String? = null,
+    /**
+     * Tells this attempt apart from a later one for the same episode (cancel, then download again),
+     * so a worker winding down the old attempt never removes or updates the new one.
+     */
+    val attempt: Long = nextAttempt.incrementAndGet(),
 ) {
+    private companion object {
+        val nextAttempt = AtomicLong()
+    }
+
     /** 0..100, or null when the total size is unknown (indeterminate progress). */
     val percent: Int?
         get() = if (totalBytes > 0) {

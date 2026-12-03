@@ -14,7 +14,9 @@ import android.transition.ChangeTransform
 import android.transition.Slide
 import android.transition.TransitionSet
 import android.view.Gravity
+import android.graphics.Outline
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.SeekBar
@@ -40,10 +42,10 @@ import be.miro.onecast.playback.VideoMode
 import be.miro.onecast.ui.Format
 import be.miro.onecast.ui.MediaActivity
 import be.miro.onecast.ui.queue.QueueSheet
+import be.miro.onecast.ui.showUndo
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
@@ -65,6 +67,7 @@ class PlayerActivity : MediaActivity() {
     private var chaptersEpisodeId: Long? = null
     private var currentChapterIndex = -1
     private var chapterAdapter: ChapterAdapter? = null
+    private var chapterDialog: AlertDialog? = null
 
     /** What the screen currently shows, which lags [VideoMode] until the next [render]. */
     private var videoShowing = false
@@ -85,7 +88,7 @@ class PlayerActivity : MediaActivity() {
         binding.root.postDelayed({ beginEnterTransition() }, 300)
 
         binding.playerUpNext.setOnClickListener { QueueSheet.show(this) }
-        setupSheet()
+        setupSheet(savedInstanceState == null)
         binding.playerPlayPause.setOnClickListener { playerConnection.togglePlayPause() }
         binding.playerSkipBack.setOnClickListener { playerConnection.seekBack() }
         binding.playerSkipForward.setOnClickListener { playerConnection.seekForward() }
@@ -97,7 +100,11 @@ class PlayerActivity : MediaActivity() {
         binding.playerSeekbar.thumb = binding.playerSeekbar.thumb?.mutate()
         binding.playerSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) binding.playerPosition.text = Format.clock(progress * 1000L)
+                if (!fromUser) return
+                binding.playerPosition.text = Format.clock(progress * 1000L)
+                // TalkBack, a keyboard or a D-pad move the bar without a touch to start or stop
+                // tracking, so seek straight away; a drag seeks once, when it's let go.
+                if (!userSeeking) playerConnection.seekTo(progress * 1000L)
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar) {
@@ -191,8 +198,28 @@ class PlayerActivity : MediaActivity() {
      * to put them away or dismiss the player — to [PlayerSheet]. Back closes the notes before it
      * closes the player, so the artwork is back in place for the shared-element return transition.
      */
-    private fun setupSheet() {
-        sheet = PlayerSheet(binding) {
+    /**
+     * Round the artwork by clipping the view itself, not the bitmap: a bitmap rounded before
+     * `centerCrop` scales it loses its corners off-axis, letting the grey placeholder background
+     * show around the picture. Clipping to the outline keeps image, placeholder and the elevation
+     * shadow on the exact same shape.
+     */
+    private fun clipArtToRoundedOutline() {
+        val radius = resources.getDimension(R.dimen.radius_sm)
+        binding.playerArt.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+        }
+        binding.playerArt.clipToOutline = true
+    }
+
+    private fun setupSheet(fresh: Boolean) {
+        // Where the mini-player's artwork was when it opened this screen. Not after a recreate: a
+        // rotation (say) has moved it since.
+        val miniArt = intent.sourceBounds?.takeIf { fresh }
+        clipArtToRoundedOutline()
+        sheet = PlayerSheet(binding, ArtFlight(binding.playerArt, miniArt)) {
             finish()
             overridePendingTransition(0, 0)
         }
@@ -228,6 +255,8 @@ class PlayerActivity : MediaActivity() {
         binding.playerPlayPause.setImageResource(
             if (controller.playWhenReady) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded,
         )
+        binding.playerPlayPause.contentDescription =
+            getString(if (controller.playWhenReady) R.string.action_pause else R.string.action_play)
         binding.playerSpeed.text = formatSpeed(controller.playbackParameters.speed)
 
         // render() runs on every player tick (~2x/sec); only reload artwork when it actually
@@ -238,7 +267,6 @@ class PlayerActivity : MediaActivity() {
             applyDynamicBackground(metadata.artworkUri)
             Glide.with(this)
                 .load(metadata.artworkUri)
-                .transform(RoundedCorners(32))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .listener(object : RequestListener<Drawable> {
                     override fun onLoadFailed(
@@ -334,6 +362,14 @@ class PlayerActivity : MediaActivity() {
         val hasVideo = MediaItems.hasVideo(controller.currentMediaItem)
         binding.playerVideoToggle.visibility = if (hasVideo) View.VISIBLE else View.GONE
         applyVideoUi(hasVideo && VideoMode.isShowing)
+        // Keep the display awake only while a video is actually moving. Tied to "shown" alone, a
+        // paused video left on the desk would hold the screen on until the battery ran out.
+        // playWhenReady rather than isPlaying, so a brief rebuffer doesn't let the screen drop out.
+        if (videoShowing && controller.playWhenReady && controller.playbackState != Player.STATE_ENDED) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         if (!videoShowing) return
 
         val size = controller.videoSize
@@ -361,12 +397,7 @@ class PlayerActivity : MediaActivity() {
                 0,
                 0,
             )
-            if (show) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                binding.playerVideoProgress.visibility = View.GONE
-            }
+            if (!show) binding.playerVideoProgress.visibility = View.GONE
         }
         if (show && !videoAttached && playerConnection.controller != null) {
             playerConnection.attachVideo(binding.playerVideo)
@@ -401,17 +432,18 @@ class PlayerActivity : MediaActivity() {
         Glide.with(this)
             .asBitmap()
             .load(artworkUri)
-            .into(object : CustomTarget<Bitmap>() {
+            // Only a colour is wanted from this: a thumbnail is plenty, where the default target size
+            // decodes the full-resolution cover (often 3000px, ~36 MB) on every episode change.
+            .into(object : CustomTarget<Bitmap>(PALETTE_SIZE_PX, PALETTE_SIZE_PX) {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                    Palette.from(resource).generate { palette ->
-                        // The view may be gone (player closed) by the time the palette is ready.
-                        if (isFinishing || isDestroyed || palette == null) return@generate
-                        val base = surfaceColor()
-                        val accent = palette.getVibrantColor(
-                            palette.getDominantColor(palette.getMutedColor(base)),
-                        )
-                        crossfadeBackground(buildBackground(accent))
-                    }
+                    // Synchronous at this size (well under a millisecond), so the bitmap is never read
+                    // after Glide has taken it back for reuse, as an async generate could.
+                    val palette = Palette.from(resource).generate()
+                    val base = surfaceColor()
+                    val accent = palette.getVibrantColor(
+                        palette.getDominantColor(palette.getMutedColor(base)),
+                    )
+                    crossfadeBackground(buildBackground(accent))
                 }
 
                 override fun onLoadCleared(placeholder: Drawable?) = Unit
@@ -456,6 +488,10 @@ class PlayerActivity : MediaActivity() {
             chaptersEpisodeId = episodeId
             chapters = emptyList()
             currentChapterIndex = -1
+            // A picker still open for the previous episode would seek this one to that episode's
+            // chapter offsets.
+            chapterDialog?.dismiss()
+            chapterDialog = null
             chapterAdapter = null
             binding.playerChapter.visibility = android.view.View.GONE
             if (episodeId != null) loadChapters(episodeId)
@@ -501,8 +537,9 @@ class PlayerActivity : MediaActivity() {
             .setTitle(R.string.chapters)
             .setView(recycler)
             .setNegativeButton(R.string.close, null)
-            .setOnDismissListener { chapterAdapter = null }
+            .setOnDismissListener { chapterAdapter = null; chapterDialog = null }
             .create()
+        chapterDialog = dialog
         val adapter = ChapterAdapter(chapters, currentChapterIndex) { chapter ->
             playerConnection.seekTo(chapter.startMs)
             dialog.dismiss()
@@ -531,7 +568,19 @@ class PlayerActivity : MediaActivity() {
 
     private fun markPlayed() {
         val episodeId = MediaItems.episodeId(playerConnection.controller?.currentMediaItem) ?: return
-        lifecycleScope.launch { repository.setPlayed(episodeId, true) }
-        Toast.makeText(this, "Marked as played", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val before = repository.getEpisode(episodeId) ?: return@launch
+            repository.setPlayed(episodeId, true)
+            showUndo(binding.root, getString(R.string.marked_played)) {
+                lifecycleScope.launch {
+                    repository.restorePlayedState(episodeId, before.isPlayed, before.positionMs)
+                }
+            }
+        }
+    }
+
+    private companion object {
+        /** Decode size for the artwork used only to pick the background tint. */
+        const val PALETTE_SIZE_PX = 128
     }
 }
