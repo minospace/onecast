@@ -12,17 +12,22 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.util.SeslRoundedCorner
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.RecyclerView
 import be.miro.onecast.OnecastApp
 import be.miro.onecast.R
+import be.miro.onecast.appUpdates
 import be.miro.onecast.backups
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.BackupManager
 import be.miro.onecast.databinding.ActivitySettingsBinding
 import be.miro.onecast.podcastRepository
+import be.miro.onecast.update.UpdateInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -34,6 +39,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private var amoledApplied = false
+
+    /** Registered up front: it waits on the "Install unknown apps" screen to come back. */
+    val updatePrompt = UpdatePrompt(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +108,11 @@ class SettingsActivity : AppCompatActivity() {
 
             findPreference<Preference>(KEY_APP_VERSION)?.summary = versionSummary()
 
+            findPreference<Preference>(KEY_UPDATE_CHECK)?.setOnPreferenceClickListener {
+                checkForUpdate()
+                true
+            }
+
             findPreference<Preference>(KEY_BACKUP_EXPORT)?.setOnPreferenceClickListener {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 exportBackup.launch("onecast-backup-$date.json")
@@ -109,6 +122,51 @@ class SettingsActivity : AppCompatActivity() {
                 // Some file pickers don't tag .json as application/json, so offer generic files too.
                 importBackup.launch(arrayOf(BACKUP_MIME, "application/octet-stream", "text/*"))
                 true
+            }
+        }
+
+        private var checkingForUpdate = false
+
+        private fun checkForUpdate() {
+            if (checkingForUpdate) return
+            if (requireContext().appUpdates.installer.status.value !is UpdateInstaller.Status.Idle) return
+            checkingForUpdate = true
+            renderUpdateRow(UpdateInstaller.Status.Idle)
+            // The fragment's scope: a check is quick, and its answer is only useful on this screen.
+            lifecycleScope.launch {
+                val result = try {
+                    Result.success(requireContext().appUpdates.check())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                } finally {
+                    checkingForUpdate = false
+                }
+                renderUpdateRow(currentUpdateStatus())
+                val update = result.getOrElse {
+                    Toast.makeText(requireContext(), R.string.update_check_failed, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                if (update == null) {
+                    Toast.makeText(requireContext(), R.string.update_up_to_date, Toast.LENGTH_SHORT).show()
+                } else {
+                    (activity as? SettingsActivity)?.updatePrompt?.show(update)
+                }
+            }
+        }
+
+        private fun currentUpdateStatus() = requireContext().appUpdates.installer.status.value
+
+        /** The "Check for updates" row doubles as the download's progress while one is running. */
+        private fun renderUpdateRow(status: UpdateInstaller.Status) {
+            val pref = findPreference<Preference>(KEY_UPDATE_CHECK) ?: return
+            pref.summary = when {
+                status is UpdateInstaller.Status.Downloading -> status.percent
+                    ?.let { getString(R.string.settings_update_downloading, it) }
+                    ?: getString(R.string.settings_update_downloading_indeterminate)
+                checkingForUpdate -> getString(R.string.settings_update_checking)
+                else -> getString(R.string.settings_update_check_summary)
             }
         }
 
@@ -167,6 +225,11 @@ class SettingsActivity : AppCompatActivity() {
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
             if (AmoledTheme.isActive(requireContext())) flattenForAmoled() else applyCardStyle()
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    requireContext().appUpdates.installer.status.collect(::renderUpdateRow)
+                }
+            }
         }
 
         /**
@@ -295,6 +358,7 @@ class SettingsActivity : AppCompatActivity() {
 
         private companion object {
             const val KEY_APP_VERSION = "app_version"
+            const val KEY_UPDATE_CHECK = "update_check"
             const val KEY_BACKUP_EXPORT = "backup_export"
             const val KEY_BACKUP_IMPORT = "backup_import"
             const val BACKUP_MIME = "application/json"

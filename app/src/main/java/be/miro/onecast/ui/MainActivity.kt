@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import be.miro.onecast.R
+import be.miro.onecast.appUpdates
 import be.miro.onecast.databinding.ActivityMainBinding
 import be.miro.onecast.ui.downloads.DownloadsActivity
 import be.miro.onecast.ui.player.PlayerActivity
@@ -32,6 +33,9 @@ class MainActivity : MediaActivity() {
 
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Registered up front: it waits on the "Install unknown apps" screen to come back. */
+    private val updatePrompt = UpdatePrompt(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +72,14 @@ class MainActivity : MediaActivity() {
             if (!prunedDownloads) {
                 prunedDownloads = true
                 repository.pruneDownloads { downloads.activePaths() }
+                // Likewise: an update that has just been installed leaves its APK behind.
+                appUpdates.installer.cleanUp()
             }
+        }
+        // Separate from the work above, so a slow feed refresh doesn't hold up the snackbar.
+        lifecycleScope.launch {
+            val update = appUpdates.dailyCheck() ?: return@launch
+            updatePrompt.announce(binding.root, binding.miniPlayer, update)
         }
     }
 

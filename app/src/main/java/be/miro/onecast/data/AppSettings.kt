@@ -76,6 +76,14 @@ class AppSettings(private val prefs: SharedPreferences) {
             return stored.sorted()
         }
 
+    /** Look for a new Onecast release on GitHub once a day when the app opens. */
+    val checkUpdatesAutomatically: Boolean
+        get() = prefs.getBoolean(KEY_CHECK_UPDATES, true)
+
+    /** Offer beta builds (GitHub pre-releases) as updates too, not just stable releases. */
+    val includeBetaUpdates: Boolean
+        get() = prefs.getBoolean(KEY_BETA_UPDATES, false)
+
     private fun observeBoolean(key: String, read: () -> Boolean): Flow<Boolean> = callbackFlow {
         trySend(read())
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
@@ -97,6 +105,8 @@ class AppSettings(private val prefs: SharedPreferences) {
         const val KEY_AMOLED_BLACK = "amoled_black"
         const val KEY_EXPRESSIVE_COLOR = "expressive_color"
         const val KEY_PLAYBACK_SPEEDS = "playback_speeds"
+        const val KEY_CHECK_UPDATES = "check_updates"
+        const val KEY_BETA_UPDATES = "beta_updates"
 
         const val DEFAULT_REWIND_SECONDS = 15
         const val DEFAULT_FORWARD_SECONDS = 30

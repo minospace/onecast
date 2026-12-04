@@ -201,4 +201,43 @@
     <string name="settings_version_title">Version</string>
     <string name="settings_version_summary">%1$s (build %2$d)</string>
     <string name="backup_import_read_failed">Couldn\'t read the backup file</string>
+
+    <!-- App updates from GitHub -->
+    <string name="settings_update_check_title">Check for updates</string>
+    <string name="settings_update_check_summary">Looks for a newer version on GitHub</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_downloading">Downloading update… %1$d%%</string>
+    <string name="settings_update_downloading_indeterminate">Downloading update…</string>
+    <string name="settings_update_auto_title">Check automatically</string>
+    <string name="settings_update_auto_summary">Once a day when you open Onecast. Nothing is downloaded without asking.</string>
+    <string name="settings_update_beta_title">Include beta versions</string>
+    <string name="settings_update_beta_summary">Get test builds of the next version early. They may have bugs.</string>
+    <string name="update_up_to_date">Onecast is up to date</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Check your connection and try again.</string>
+    <string name="update_version_beta">%1$s beta</string>
+    <string name="update_available">Onecast %1$s is available</string>
+    <string name="update_view">View</string>
+    <string name="update_dialog_title">Update to Onecast %1$s?</string>
+    <string name="update_dialog_message">%1$s download. Android will ask you to confirm the install.</string>
+    <string name="update_dialog_confirm">Update</string>
+    <string name="update_dialog_later">Later</string>
+    <string name="update_permission_title">Allow Onecast to install updates?</string>
+    <string name="update_permission_message">Android asks this once. Turn on \"Allow from this source\", then come back and the update starts.</string>
+    <string name="update_permission_confirm">Open settings</string>
+    <string name="update_permission_denied">Onecast needs permission to install apps before it can update itself</string>
+    <string name="update_debug_title">This build can\'t update itself</string>
+    <string name="update_debug_message">It\'s a development build, signed with a different key than the releases on GitHub, so Android won\'t install them over it. Uninstall it and install a release to get updates in the app.</string>
+    <string name="update_open_github">Open GitHub</string>
+    <string name="update_downloading">Downloading Onecast %1$s…</string>
+    <string name="update_ready_title">Onecast %1$s is ready to install</string>
+    <string name="update_ready_text">Tap to install the update</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_failed_title">Couldn\'t update to Onecast %1$s</string>
+    <string name="update_failed_short">Update failed. See the notification for why.</string>
+    <string name="update_failed">The update didn\'t install because %1$s.</string>
+    <string name="update_failed_network">the download was interrupted</string>
+    <string name="update_failed_http">the server answered with error %1$d</string>
+    <string name="update_failed_truncated">the download ended early</string>
+    <string name="update_failed_corrupt">the downloaded file is damaged</string>
+    <string name="update_failed_signature">it\'s signed with a different key than the installed app</string>
 </resources>

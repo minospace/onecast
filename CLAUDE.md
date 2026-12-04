@@ -27,14 +27,13 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 - Android SDK lives at `/opt/homebrew/share/android-commandlinetools` (installed via
   `brew install --cask android-commandlinetools`); `local.properties` points `sdk.dir` there and
   is gitignored — regenerate it if missing: `echo "sdk.dir=/opt/homebrew/share/android-commandlinetools" > local.properties`.
-- **Versioning happens only when the user asks to push** (any branch) **or to build an APK**, never
-  on an ordinary commit. The two fields move on different triggers:
-  - `versionCode` (int, `app/build.gradle.kts`) **increments by 1 for every request to build an APK
-    or to push**. **When one request asks for both, bump it only once** — build the APK first, then
-    commit the bump and push, so the pushed code matches the APK. A *separate* later request still
-    bumps again, without exception — even if an earlier push just bumped it and nothing has been
-    built at that code yet. Don't skip the bump by reasoning about what's already in
-    `~/Desktop/onecast_build/`. It's the system's upgrade
+- **Versioning happens only when the user asks to build an APK** — never on an ordinary commit,
+  and never on a push alone. The two fields move on different triggers:
+  - `versionCode` (int, `app/build.gradle.kts`) **increments by 1 for every request to build an
+    APK**, without exception — even if nothing changed since the last build. Don't skip the bump by
+    reasoning about what's already in `~/Desktop/onecast_build/`. A push (any branch) does **not**
+    bump it; when one request asks for a build and a push, bump once, build the APK first, then
+    commit the bump and push, so the pushed code matches the APK. It's the system's upgrade
     counter, not a label: the package manager refuses to install over a higher code, and Play
     rejects a repeat, so every build needs its own — including betas and re-cuts of the "same"
     release.
@@ -48,7 +47,7 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
   change adds or alters something a user would notice, append one short, user-facing bullet
   describing *what changed for them* (not the implementation). Do this automatically as part of
   making the change — don't wait to be asked and don't ask whether to add it; it is not gated on a
-  commit or a push. (Version bumps, by contrast, happen *only* on a push or an APK build — see
+  commit or a push. (Version bumps, by contrast, happen *only* on an APK build — see
   above.) **If `releasenotes.txt` is missing, create it** — that's the normal state right after a
   build, not a mistake. Skip purely internal refactors/chores that a user wouldn't see.
 - **`./build.sh`** (gitignored, local only) builds the APK into `~/Desktop/onecast_build/` as
@@ -221,6 +220,20 @@ app/src/main/java/be/miro/onecast/
   state via `WidgetState` (a SharedPreferences snapshot) updated from the same player listener —
   keep both in sync if you touch the listener.
 
+## In-app updates
+
+`update/` checks the repo's GitHub releases (public API, no token) and installs a newer APK:
+`UpdateChecker` → `UpdatePrompt` (dialog, "Install unknown apps" permission) → `UpdateInstaller`
+(download to `cache/updates/`, SHA-256 against GitHub's asset `digest`, signer check against the
+installed app, then the system installer via the FileProvider — the user always confirms).
+- It finds builds **by asset file name**: `Onecast-<versionName>-<versionCode>.apk` (what
+  `build.sh` produces), comparing the `versionCode` from the name with the installed one. Keep that
+  naming when uploading releases, one APK per release, or the app won't see the update.
+  Pre-releases count as betas and are only offered with Settings → "Include beta versions".
+- Only release-signed builds can update this way; a debug build says so instead of downloading.
+- The daily check's bookkeeping lives in its own `app_updates` prefs file, not `app_settings`, so
+  backups don't carry it.
+
 ## Testing
 
 There's no automated test suite (UI-driven smoke testing only, done manually via adb/uiautomator
@@ -251,7 +264,7 @@ swipe-refresh, streaming playback (background service, lock-screen controls, ski
 mini-player + full player with a shared-element artwork transition, mark played (manual/bulk/auto,
 with Undo), resume positions, home-screen widget, light/dark following the system, optional
 Material You accent and pure-black dark mode, live search while typing, episode downloads/offline
-playback, video podcasts (audio first, with a toggle to watch), JSON backup export/import in
+playback, video podcasts (audio first, with a toggle to watch), in-app updates from GitHub releases, JSON backup export/import in
 Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next,
 preferences; import merges and never deletes; local podcasts and downloads are left out).
 

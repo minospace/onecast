@@ -9,6 +9,7 @@ import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.download.DownloadStore
 import be.miro.onecast.download.EpisodeDownloader
 import be.miro.onecast.local.LocalMediaStore
+import be.miro.onecast.update.AppUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +49,8 @@ class OnecastApp : Application() {
 
     val downloads by lazy { EpisodeDownloader(this, repository, downloadStore) }
 
+    val updates by lazy { AppUpdates(this, settings, appScope) }
+
     /**
      * For work the user started that must finish even if they leave the screen it was started from
      * (e.g. importing audio files) — an activity's scope would cancel it halfway through.
@@ -74,3 +77,7 @@ val Context.episodeDownloads: EpisodeDownloader
 /** Convenience accessor for backup export/import from any Context. */
 val Context.backups: BackupManager
     get() = (applicationContext as OnecastApp).backups
+
+/** Convenience accessor for updating the app from GitHub from any Context. */
+val Context.appUpdates: AppUpdates
+    get() = (applicationContext as OnecastApp).updates

@@ -6,4 +6,6 @@
 <paths>
     <files-path name="downloads" path="downloads/" />
     <files-path name="local" path="local/" />
+    <!-- An app update's APK, handed to the package installer (see update/UpdateInstaller.kt). -->
+    <cache-path name="updates" path="updates/" />
 </paths>
