@@ -126,7 +126,7 @@
 
         <Button
             android:id="@+id/player_chapter"
-            style="@style/Onecast.Chip"
+            style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
             android:layout_marginEnd="8dp"
             android:drawableStart="@drawable/ic_chapters"
@@ -138,7 +138,7 @@
 
         <Button
             android:id="@+id/player_video_toggle"
-            style="@style/Onecast.Chip"
+            style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
             android:layout_marginEnd="8dp"
             android:drawableStart="@drawable/ic_video"
@@ -148,7 +148,7 @@
 
         <Button
             android:id="@+id/player_up_next"
-            style="@style/Onecast.Chip"
+            style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
             android:drawableStart="@drawable/ic_queue"
             android:text="@string/action_queue" />
@@ -157,6 +157,7 @@
 
     <SeekBar
         android:id="@+id/player_seekbar"
+        style="?attr/onecastSliderStyle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp" />
@@ -189,35 +190,25 @@
         android:gravity="center"
         android:orientation="horizontal">
 
+        <!-- Sizes, shapes and colours come from the theme's component styles: One UI circles, or
+             the M3 connected button group. -->
         <ImageButton
             android:id="@+id/player_skip_back"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/bg_round_gray"
+            style="?attr/onecastPlayerSkipStyle"
             android:contentDescription="@string/widget_skip_back"
-            android:src="@drawable/ic_skip_back"
-            android:tint="?android:attr/textColorPrimary" />
+            android:src="@drawable/ic_skip_back" />
 
         <ImageButton
             android:id="@+id/player_play_pause"
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            android:layout_marginHorizontal="28dp"
-            android:background="@drawable/bg_round_gray"
+            style="?attr/onecastPlayerPlayStyle"
             android:contentDescription="@string/widget_play_pause"
-            android:padding="20dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_play_rounded"
-            android:tint="?android:attr/textColorPrimary" />
+            android:src="@drawable/ic_play_rounded" />
 
         <ImageButton
             android:id="@+id/player_skip_forward"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/bg_round_gray"
+            style="?attr/onecastPlayerSkipStyle"
             android:contentDescription="@string/widget_skip_forward"
-            android:src="@drawable/ic_skip_forward"
-            android:tint="?android:attr/textColorPrimary" />
+            android:src="@drawable/ic_skip_forward" />
     </LinearLayout>
 
     <LinearLayout
@@ -229,14 +220,14 @@
 
         <Button
             android:id="@+id/player_speed"
-            style="@style/Onecast.Button.Tonal"
+            style="?attr/onecastButtonTonalStyle"
             android:layout_width="wrap_content"
             android:minWidth="88dp"
             android:text="1.0×" />
 
         <Button
             android:id="@+id/player_mark_played"
-            style="@style/Onecast.Button.Tonal"
+            style="?attr/onecastButtonTonalStyle"
             android:layout_width="wrap_content"
             android:layout_marginStart="12dp"
             android:drawableStart="@drawable/ic_check"

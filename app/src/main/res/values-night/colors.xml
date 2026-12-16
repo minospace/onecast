@@ -16,6 +16,11 @@
     <color name="m3_primary">#FFD0BCFF</color>
     <color name="m3_on_primary">#FF381E72</color>
     <color name="m3_error">#FFF2B8B5</color>
+    <color name="m3_primary_container">#FF4F378B</color>
+    <color name="m3_on_primary_container">#FFEADDFF</color>
+    <color name="m3_secondary_container">#FF4A4458</color>
+    <color name="m3_on_secondary_container">#FFE8DEF8</color>
+    <color name="m3_surface_container_high">#FF2B2930</color>
 
     <!-- Dark-mode design-system tokens; see values/colors.xml for each one's role. -->
     <color name="app_primary">#FF2A6AF0</color>

@@ -22,6 +22,26 @@
         <item name="appRadiusLg">@dimen/radius_lg</item>
         <item name="appRadiusXl">@dimen/radius_xl</item>
         <item name="appRadiusChip">999dp</item>
+        <item name="appTrack">@color/app_divider</item>
+        <item name="appRadiusArtwork">@dimen/radius_sm</item>
+        <item name="appRadiusArtworkLarge">@dimen/radius_sm</item>
+        <item name="appSubheaderColor">?android:attr/textColorSecondary</item>
+        <item name="appListInnerRadius">0dp</item>
+        <item name="appListRowGap">0dp</item>
+        <item name="appListDividers">true</item>
+        <!-- Components (see attrs.xml): the One UI 9 Style ones. -->
+        <item name="onecastButtonFilledStyle">@style/Onecast.Button.Filled</item>
+        <item name="onecastButtonTonalStyle">@style/Onecast.Button.Tonal</item>
+        <item name="onecastButtonTextStyle">@style/Onecast.Button.Text</item>
+        <item name="onecastChipStyle">@style/Onecast.Chip</item>
+        <item name="onecastTextFieldStyle">@style/Onecast.TextField</item>
+        <item name="onecastSearchBarStyle">@style/Onecast.SearchBar</item>
+        <item name="onecastLinearProgressStyle">?android:attr/progressBarStyleHorizontal</item>
+        <item name="onecastSliderStyle">@style/Onecast.Slider</item>
+        <item name="onecastPlayerPlayStyle">@style/Onecast.Player.Play</item>
+        <item name="onecastPlayerSkipStyle">@style/Onecast.Player.Skip</item>
+        <item name="onecastMiniPlayStyle">@style/Onecast.MiniPlayer.Play</item>
+        <item name="onecastMiniSkipStyle">@style/Onecast.MiniPlayer.Skip</item>
         <!-- Enable shared-element / window content transitions (mini-player → full player). -->
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowContentTransitions">true</item>
@@ -90,9 +110,37 @@
 
         <item name="appRadiusSm">8dp</item>    <!-- corner-small -->
         <item name="appRadiusMd">16dp</item>   <!-- corner-large -->
-        <item name="appRadiusLg">12dp</item>   <!-- corner-medium -->
+        <item name="appRadiusLg">24dp</item>   <!-- list groups: the expressive, rounder card -->
         <item name="appRadiusXl">28dp</item>   <!-- corner-extra-large -->
         <item name="appRadiusChip">8dp</item>  <!-- corner-small -->
+        <item name="appTrack">@color/m3_secondary_container</item>
+        <item name="appRadiusArtwork">16dp</item>      <!-- corner-large -->
+        <item name="appRadiusArtworkLarge">28dp</item> <!-- corner-extra-large -->
+        <!-- Section labels in the accent, as M3 lists and settings do. -->
+        <item name="appSubheaderColor">?attr/appPrimaryText</item>
+
+        <!-- Segmented list groups: each row its own card, 24dp outside, 6dp between rows, 3dp apart,
+             no hairlines. -->
+        <item name="appListInnerRadius">6dp</item>
+        <item name="appListRowGap">3dp</item>
+        <item name="appListDividers">false</item>
+
+        <!-- The M3 components (values/styles.xml, Onecast.Material3.*). -->
+        <item name="onecastButtonFilledStyle">@style/Onecast.Material3.Button.Filled</item>
+        <item name="onecastButtonTonalStyle">@style/Onecast.Material3.Button.Tonal</item>
+        <item name="onecastButtonTextStyle">@style/Onecast.Material3.Button.Text</item>
+        <item name="onecastChipStyle">@style/Onecast.Material3.Chip</item>
+        <item name="onecastTextFieldStyle">@style/Onecast.Material3.TextField</item>
+        <item name="onecastSearchBarStyle">@style/Onecast.Material3.SearchBar</item>
+        <item name="onecastLinearProgressStyle">@style/Onecast.Material3.LinearProgress</item>
+        <item name="onecastSliderStyle">@style/Onecast.Material3.Slider</item>
+        <item name="onecastPlayerPlayStyle">@style/Onecast.Material3.Player.Play</item>
+        <item name="onecastPlayerSkipStyle">@style/Onecast.Material3.Player.Skip</item>
+        <item name="onecastMiniPlayStyle">@style/Onecast.Material3.MiniPlayer.Play</item>
+        <item name="onecastMiniSkipStyle">@style/Onecast.Material3.MiniPlayer.Skip</item>
+        <!-- State layers in on-surface rather than SESL's grey. -->
+        <item name="android:colorControlHighlight">@color/m3_state_layer</item>
+        <item name="colorControlHighlight">@color/m3_state_layer</item>
 
         <item name="android:colorBackground">@color/m3_surface</item>
         <item name="android:statusBarColor">@color/m3_surface</item>
@@ -100,6 +148,9 @@
         <item name="roundedCornerColor">@color/m3_surface</item>
         <item name="appBarLayoutStyle">@style/Onecast.Material3.AppBarLayout</item>
         <item name="collapsingToolbarLayoutStyle">@style/Onecast.Material3.CollapsingToolbar</item>
+        <item name="toolbarStyle">@style/Onecast.Material3.Toolbar</item>
+        <item name="switchStyle">@style/Onecast.Material3.Switch</item>
+        <item name="android:listSeparatorTextViewStyle">@style/Onecast.Material3.ListSeparator</item>
     </style>
 
     <!-- The window background, kept apart from the overlay above because the full player's window

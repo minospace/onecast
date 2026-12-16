@@ -14,4 +14,9 @@
     <color name="m3_primary">@android:color/system_primary_light</color>
     <color name="m3_on_primary">@android:color/system_on_primary_light</color>
     <color name="m3_error">@android:color/system_error_light</color>
+    <color name="m3_primary_container">@android:color/system_primary_container_light</color>
+    <color name="m3_on_primary_container">@android:color/system_on_primary_container_light</color>
+    <color name="m3_secondary_container">@android:color/system_secondary_container_light</color>
+    <color name="m3_on_secondary_container">@android:color/system_on_secondary_container_light</color>
+    <color name="m3_surface_container_high">@android:color/system_surface_container_high_light</color>
 </resources>

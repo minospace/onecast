@@ -6,6 +6,11 @@
     <!-- Empty roots so the dotted names below inherit nothing but each other. -->
     <style name="Onecast" />
     <style name="Onecast.Text" />
+    <style name="Onecast.Player" />
+    <style name="Onecast.MiniPlayer" />
+    <style name="Onecast.Material3" />
+    <style name="Onecast.Material3.Player" />
+    <style name="Onecast.Material3.MiniPlayer" />
 
     <!-- Dialog, sheet and empty-state titles. 20/26, 700. -->
     <style name="Onecast.Text.Headline">
@@ -20,7 +25,8 @@
         <item name="android:textSize">14sp</item>
         <item name="android:lineHeight" tools:targetApi="p">18sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <!-- Secondary in One UI, the accent under the Material 3 theme. -->
+        <item name="android:textColor">?attr/appSubheaderColor</item>
     </style>
 
     <!-- Primary line of a list row. 17/22. -->
@@ -151,6 +157,202 @@
         <item name="android:singleLine">true</item>
     </style>
 
+    <!-- ── Player controls, search bar, fields (picked through ?attr/onecast…Style) ── -->
+
+    <!-- Full player transport: neutral surface-container circles. -->
+    <style name="Onecast.Player.Skip">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:background">@drawable/bg_round_gray</item>
+        <item name="android:tint">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Onecast.Player.Play" parent="Onecast.Player.Skip">
+        <item name="android:layout_width">72dp</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:layout_marginStart">28dp</item>
+        <item name="android:layout_marginEnd">28dp</item>
+        <item name="android:padding">20dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+
+    <style name="Onecast.MiniPlayer.Play">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_round_gray</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Onecast.MiniPlayer.Skip" parent="Onecast.MiniPlayer.Play">
+        <item name="android:layout_marginStart">4dp</item>
+    </style>
+
+    <style name="Onecast.SearchBar">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_search_field</item>
+    </style>
+
+    <!-- Empty on purpose: One UI keeps SESL's own defaults for these. -->
+    <style name="Onecast.TextField" />
+    <style name="Onecast.Slider" />
+
+    <!-- ── Material 3 components (ThemeOverlay.Onecast.Material3) ──
+         The M3 design system's components drawn with plain views: label-large (14sp medium) on
+         40dp pill buttons, 32dp outlined assist chips, a 56dp search bar, outlined text fields, the
+         expressive slider and a connected play/skip button group. Every one keeps a 48dp touch
+         target. -->
+
+    <style name="Onecast.Material3.Button.Filled" parent="Onecast.Text.Button">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.00714</item>
+        <item name="android:background">@drawable/m3_button_filled</item>
+        <item name="android:textColor">?attr/appOnPrimary</item>
+        <item name="android:drawableTint">?attr/appOnPrimary</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Onecast.Material3.Button.Tonal" parent="Onecast.Material3.Button.Filled">
+        <item name="android:background">@drawable/m3_button_tonal</item>
+        <item name="android:textColor">@color/m3_on_secondary_container</item>
+        <item name="android:drawableTint">@color/m3_on_secondary_container</item>
+    </style>
+
+    <style name="Onecast.Material3.Button.Text" parent="Onecast.Material3.Button.Filled">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:background">@drawable/m3_button_text</item>
+        <item name="android:textColor">?attr/appPrimaryText</item>
+        <item name="android:drawableTint">?attr/appPrimaryText</item>
+    </style>
+
+    <style name="Onecast.Material3.Chip">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:background">@drawable/m3_chip</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.00714</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableTint">?attr/colorPrimary</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="Onecast.Material3.SearchBar">
+        <item name="android:layout_height">56dp</item>
+        <item name="android:background">@drawable/m3_search_bar</item>
+    </style>
+
+    <style name="Onecast.Material3.TextField">
+        <item name="android:background">@drawable/m3_text_field</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColorHint">?android:attr/textColorSecondary</item>
+    </style>
+
+    <style name="Onecast.Material3.LinearProgress" parent="@android:style/Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/m3_linear_progress</item>
+        <item name="android:minHeight">4dp</item>
+        <item name="android:maxHeight">4dp</item>
+    </style>
+
+    <!-- The slider's track and handle are drawn in code (ui/Material3.styleSlider); this only gives
+         it the 44dp height and lets the 4dp handle reach the ends of the track. -->
+    <style name="Onecast.Material3.Slider">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:maxHeight">44dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <!-- Connected button group: skip | play | skip, all 72dp tall. -->
+    <style name="Onecast.Material3.Player.Skip">
+        <item name="android:layout_width">72dp</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:padding">24dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/m3_player_skip</item>
+        <item name="android:tint">@color/m3_on_secondary_container</item>
+    </style>
+
+    <style name="Onecast.Material3.Player.Play">
+        <item name="android:layout_width">112dp</item>
+        <item name="android:layout_height">72dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:padding">22dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/m3_player_play</item>
+        <item name="android:tint">?attr/appOnPrimary</item>
+    </style>
+
+    <style name="Onecast.Material3.MiniPlayer.Play">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/m3_mini_play</item>
+        <item name="android:tint">?attr/appOnPrimary</item>
+    </style>
+
+    <!-- Standard icon button: no container. -->
+    <style name="Onecast.Material3.MiniPlayer.Skip" parent="Onecast.Material3.MiniPlayer.Play">
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/m3_on_primary_container</item>
+    </style>
+
+    <!-- Switch (Settings): the M3 handle-in-track switch in place of SESL's. -->
+    <style name="Onecast.Material3.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="android:thumb">@drawable/m3_switch_thumb</item>
+        <item name="track">@drawable/m3_switch_track</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <!-- Extended FAB (home screen's "Add podcast"; only shown in the M3 theme). A 64dp
+         primary-container pill, elevation level 3. -->
+    <style name="Onecast.Material3.Fab" parent="Onecast.Text.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">64dp</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:minWidth">80dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">26dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:background">@drawable/m3_fab</item>
+        <item name="android:textColor">@color/m3_on_primary_container</item>
+        <item name="android:drawableTint">@color/m3_on_primary_container</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:elevation">6dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
     <!-- ── Material 3 theme hooks (ThemeOverlay.Onecast.Material3) ── -->
 
     <!-- SESL's app bar and collapsing header paint the page colour from a fixed resource unless
@@ -162,5 +364,20 @@
 
     <style name="Onecast.Material3.CollapsingToolbar" parent="Widget.Design.Light.CollapsingToolbar">
         <item name="android:background">?attr/appPage</item>
+    </style>
+
+    <!-- Settings category labels (SESL's list separator): accent, sitting just above their group. -->
+    <style name="Onecast.Material3.ListSeparator" parent="Widget.AppCompat.Light.TextView.ListSeparator">
+        <item name="android:textColor">?attr/appPrimaryText</item>
+        <item name="android:background">@null</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
+
+    <!-- The toolbar row under the expanded title paints its own background from SESL's action-bar
+         colour, so it needs the same hook. -->
+    <style name="Onecast.Material3.Toolbar" parent="Widget.AppCompat.Light.Toolbar">
+        <item name="background">?attr/appPage</item>
     </style>
 </resources>

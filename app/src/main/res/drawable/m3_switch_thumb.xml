@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme: switch handle. 16dp outline-coloured when off, 24dp on-primary when on, in a
+     32dp box so it travels the 52dp track (m3_switch_track). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:width="32dp" android:height="32dp">
+                <shape android:shape="oval"><solid android:color="@android:color/transparent" /></shape>
+            </item>
+            <item android:width="24dp" android:height="24dp" android:gravity="center">
+                <shape android:shape="oval"><solid android:color="?attr/appOnPrimary" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:width="32dp" android:height="32dp">
+                <shape android:shape="oval"><solid android:color="@android:color/transparent" /></shape>
+            </item>
+            <item android:width="16dp" android:height="16dp" android:gravity="center">
+                <shape android:shape="oval"><solid android:color="@color/m3_outline" /></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

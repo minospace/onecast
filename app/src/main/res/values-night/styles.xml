@@ -5,4 +5,16 @@
     <style name="Onecast.Material3.CollapsingToolbar" parent="Widget.Design.CollapsingToolbar">
         <item name="android:background">?attr/appPage</item>
     </style>
+
+    <style name="Onecast.Material3.Toolbar" parent="Widget.AppCompat.Toolbar">
+        <item name="background">?attr/appPage</item>
+    </style>
+    <!-- Settings category labels (SESL's list separator): accent, sitting just above their group. -->
+    <style name="Onecast.Material3.ListSeparator" parent="Widget.AppCompat.TextView.ListSeparator">
+        <item name="android:textColor">?attr/appPrimaryText</item>
+        <item name="android:background">@null</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">0dp</item>
+    </style>
 </resources>

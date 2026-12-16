@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -16,7 +17,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroupAdapter
 import androidx.recyclerview.widget.RecyclerView
 import be.miro.onecast.OnecastApp
 import be.miro.onecast.R
@@ -232,7 +235,11 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
-            if (AmoledTheme.isActive(requireContext())) flattenForAmoled() else applyCardStyle()
+            when {
+                Material3.isActive(requireContext()) -> segmentForMaterial3()
+                AmoledTheme.isActive(requireContext()) -> flattenForAmoled()
+                else -> applyCardStyle()
+            }
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     requireContext().appUpdates.installer.status.collect(::renderUpdateRow)
@@ -276,6 +283,32 @@ class SettingsActivity : AppCompatActivity() {
             recolorListViewRoundedCorner(window)
             paintSubheaders(window)
             setCardSideMargins(resources.getDimensionPixelSize(R.dimen.settings_card_horizontal_margin))
+        }
+
+        /**
+         * Material 3 theme: the M3 Expressive settings list — every preference its own rounded
+         * card in a segmented group (the app's [GroupedListDecoration], grouped by category), no
+         * hairlines, and category labels in the accent. SESL's own cards are switched off first.
+         */
+        private fun segmentForMaterial3() {
+            seslSetRoundedCorner(false)
+            listView.seslSetFillBottomEnabled(false)
+            setDivider(null)
+            setCardSideMargins(0)
+            val gutter = resources.getDimensionPixelSize(R.dimen.gutter)
+            listView.setPadding(gutter, listView.paddingTop, gutter, listView.paddingBottom)
+            listView.clipToPadding = false
+            listView.addItemDecoration(
+                GroupedListDecoration(requireContext(), dividerStartInset = 0) { position ->
+                    val pref = (listView.adapter as? PreferenceGroupAdapter)?.getItem(position)
+                    if (pref == null || pref is PreferenceCategory) null else pref.parent
+                },
+            )
+            val accent = ExpressiveTheme.accentText(requireContext())
+            forEachSubheader { header ->
+                header.background = null
+                header.findViewById<TextView>(android.R.id.title)?.setTextColor(accent)
+            }
         }
 
         /** Pure-black mode: the cards turn black, so drop them and let the list sit flat on the page. */
@@ -328,11 +361,14 @@ class SettingsActivity : AppCompatActivity() {
          * A category header tags its view "preferencecategory"; in card mode the window colour makes
          * it a gap between cards, in pure-black mode a null background flattens it onto the page.
          */
-        private fun paintSubheaders(color: Int?) {
+        private fun paintSubheaders(color: Int?) = forEachSubheader { view ->
+            if (color == null) view.background = null else view.setBackgroundColor(color)
+        }
+
+        /** Run [action] on every category subheader, now and as rows recycle. */
+        private fun forEachSubheader(action: (View) -> Unit) {
             fun apply(view: View) {
-                if (view.tag == "preferencecategory") {
-                    if (color == null) view.background = null else view.setBackgroundColor(color)
-                }
+                if (view.tag == "preferencecategory") action(view)
             }
             for (i in 0 until listView.childCount) apply(listView.getChildAt(i))
             listView.addOnChildAttachStateChangeListener(

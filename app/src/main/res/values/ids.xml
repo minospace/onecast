@@ -2,4 +2,8 @@
 <resources>
     <!-- View tag: the group shape GroupedListDecoration last painted on a row. -->
     <item name="tag_group_shape" type="id" />
+    <!-- The shape layer inside an M3 button's ripple, so its corners can be animated (ui/Material3). -->
+    <item name="m3_shape" type="id" />
+    <!-- View tag: a button's M3 press motion (ui/Material3Motion). -->
+    <item name="m3_motion" type="id" />
 </resources>

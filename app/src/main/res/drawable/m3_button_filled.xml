@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme: filled button, 40dp pill (corner-full) inside a 48dp touch target. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="4dp"
+    android:insetBottom="4dp">
+    <ripple android:color="#33FFFFFF">
+        <item android:id="@id/m3_shape">
+            <shape android:shape="rectangle">
+                <corners android:radius="999dp" />
+                <solid android:color="?attr/colorPrimary" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

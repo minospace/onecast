@@ -43,6 +43,19 @@
             android:text="@string/home_empty_hint" />
     </LinearLayout>
 
+    <!-- Material 3 theme only: "Add podcast" moves from the toolbar to an extended FAB, which
+         MainActivity lifts above the mini-player while one is showing. -->
+    <Button
+        android:id="@+id/add_fab"
+        style="@style/Onecast.Material3.Fab"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:drawableStart="@drawable/ic_add"
+        android:text="@string/action_add_podcast"
+        android:visibility="gone"
+        app:layout_location="root" />
+
     <be.miro.onecast.ui.player.MiniPlayerView
         android:id="@+id/mini_player"
         android:layout_width="match_parent"

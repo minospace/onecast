@@ -23,4 +23,30 @@
     <attr name="appRadiusLg" format="dimension" />   <!-- list groups and cards -->
     <attr name="appRadiusXl" format="dimension" />   <!-- top corners of sheets -->
     <attr name="appRadiusChip" format="dimension" /> <!-- chips: a pill in One UI, corner-small in M3 -->
+    <attr name="appTrack" format="color|reference" />  <!-- unfilled part of a progress bar -->
+    <attr name="appRadiusArtwork" format="dimension" />      <!-- grid artwork -->
+    <attr name="appRadiusArtworkLarge" format="dimension" /> <!-- the full player's artwork -->
+    <attr name="appSubheaderColor" format="color|reference" /> <!-- section labels above groups -->
+
+    <!-- List groups (ui/GroupedListDecoration). One UI: one card per group, hairlines between rows.
+         M3: segmented — every row its own card with small inner corners and a 2dp gap, no lines. -->
+    <attr name="appListInnerRadius" format="dimension" />
+    <attr name="appListRowGap" format="dimension" />
+    <attr name="appListDividers" format="boolean" />
+
+    <!-- Component styles. Layouts set style="?attr/…" so the theme picks the component: AppTheme
+         points these at the One UI styles, ThemeOverlay.Onecast.Material3 at the M3 ones
+         (Onecast.Material3.*). Add a pair here rather than hard-coding @style/Onecast.Button… -->
+    <attr name="onecastButtonFilledStyle" format="reference" />
+    <attr name="onecastButtonTonalStyle" format="reference" />
+    <attr name="onecastButtonTextStyle" format="reference" />
+    <attr name="onecastChipStyle" format="reference" />
+    <attr name="onecastTextFieldStyle" format="reference" />
+    <attr name="onecastSearchBarStyle" format="reference" />
+    <attr name="onecastLinearProgressStyle" format="reference" />
+    <attr name="onecastSliderStyle" format="reference" />
+    <attr name="onecastPlayerPlayStyle" format="reference" />
+    <attr name="onecastPlayerSkipStyle" format="reference" />
+    <attr name="onecastMiniPlayStyle" format="reference" />
+    <attr name="onecastMiniSkipStyle" format="reference" />
 </resources>

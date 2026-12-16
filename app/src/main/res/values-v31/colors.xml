@@ -30,6 +30,11 @@
     <color name="m3_primary">@android:color/system_accent1_600</color>
     <color name="m3_on_primary">@android:color/system_accent1_0</color>
     <color name="m3_error">#FFB3261E</color>
+    <color name="m3_primary_container">@android:color/system_accent1_100</color>
+    <color name="m3_on_primary_container">@android:color/system_accent1_900</color>
+    <color name="m3_secondary_container">@android:color/system_accent2_100</color>
+    <color name="m3_on_secondary_container">@android:color/system_accent2_900</color>
+    <color name="m3_surface_container_high">@android:color/system_neutral2_100</color>
 
     <!-- surfaceContainer-ish: a faintly wallpaper-tinted card, not flat white. -->
     <color name="widget_surface">@android:color/system_accent2_50</color>

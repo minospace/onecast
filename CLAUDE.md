@@ -181,22 +181,53 @@ app/src/main/java/be/miro/onecast/
   supersedes the accent-only option, which Settings hides while it's on. Mapping: page → `surface`,
   groups/cards → `surface-container`, raised → `surface-container-low`, fields/chips/tonal →
   `surface-container-highest`, divider → `outline-variant`, danger → `error`; corners sm 8 / md 16 /
-  lg 12 / xl 28 / chip 8. The `m3_*` colours are the system's own M3 roles on API 34+
+  lg 24 / xl 28 / chip 8, artwork 16 (grid) / 28 (player). The `m3_*` colours are the system's own M3 roles on API 34+
   (`values-v34`), tonal-palette approximations on 31–33 and the M3 baseline below.
   - This works because **every design token is also a theme attribute** (`?attr/appPage`,
     `appSurface`, `appSurfaceRaised`, `appSurfaceContainer`, `appDivider`, `appOutline`,
-    `appDanger`, `appOnPrimary`, `appRadiusSm/Md/Lg/Xl/Chip` in `values/attrs.xml`; `AppTheme` points
+    `appDanger`, `appOnPrimary`, `appRadiusSm/Md/Lg/Xl/Chip`, `appRadiusArtwork/ArtworkLarge`,
+    `appSubheaderColor` (accent under M3) in `values/attrs.xml`; `AppTheme` points
     them at `app_*`/`radius_*`). **Reference the attribute, never `@color/app_*` or
     `@dimen/radius_*`**, and from code use `ui/DesignTokens` (or `AmoledTheme.surface`), or that
     view stays One UI under the M3 theme. The home-screen widget is again the exception.
+  - **Components swap too, not just colours.** Layouts pick buttons, chips, fields and player
+    controls through **component style attributes** — `style="?attr/onecastButtonFilledStyle"`,
+    `…TonalStyle`, `…TextStyle`, `onecastChipStyle`, `onecastTextFieldStyle`,
+    `onecastSearchBarStyle`, `onecastLinearProgressStyle`, `onecastSliderStyle`,
+    `onecastPlayerPlayStyle` / `…SkipStyle`, `onecastMiniPlayStyle` / `…SkipStyle` (`attrs.xml`).
+    `AppTheme` maps them to the One UI styles (`Onecast.Button.*`, `Onecast.Player.*`…), the overlay
+    to `Onecast.Material3.*`: 40dp pill buttons with label-large text, 40dp filled pill chips,
+    a 56dp search bar, outlined text fields, a connected skip | play | skip button group, the M3
+    switch (`switchStyle`). **New buttons/chips use the `?attr/onecast…Style` form, never
+    `@style/Onecast.Button…` directly**, or they stay One UI. Styles carry layout sizes too, so a
+    view using one shouldn't set its own width/height/margins/background.
+  - What a style can't do lives in `ui/Material3` (every call a no-op unless the theme is on): the
+    M3 Expressive slider (`styleSlider` — custom track/handle drawables on SESL's `SeekBar`, handle
+    never auto-hides), the play button's square ↔ pill morph (`morphPlayButton`), the start-aligned
+    large app-bar title (`styleAppBar`) and the **press motion** (`decorate`, plus `buttonGroup` for
+    connected groups). `styleAppBar` and `decorate` run from `onStart` for every activity
+    (`OnecastApp`). Home swaps the toolbar "+" for a 64dp pill extended FAB (`add_fab`, lifted above
+    the mini-player; `MiniPlayerView.extraSpace` keeps the grid clear). The mini-player becomes a
+    primary-container pill with round artwork ringed by the progress (`ProgressRingDrawable`).
+  - **Press motion** (`ui/Material3Motion`): any button whose background has an `@id/m3_shape`
+    `GradientDrawable` layer (inside a ripple, optionally an inset) squishes its corners while
+    pressed and springs back; give new M3 button drawables that layer id. In a button group
+    (player skip | play | skip, speed + mark played) the pressed button also widens while its
+    neighbours narrow, never below what their label needs. A `Shape` keeps a resting radius, so the
+    play/pause morph and the press squish don't fight. The touch listener never consumes events.
+  - List groups are **segmented** under M3 (each row its own card, 24dp outer / 6dp inner corners, 3dp
+    gaps, no hairlines) through `appListInnerRadius` / `appListRowGap` / `appListDividers`, read by
+    `GroupedListDecoration`. Settings follows suit: `SettingsActivity.segmentForMaterial3` turns
+    SESL's cards off and adds a `GroupedListDecoration` grouped by `PreferenceCategory`; category
+    labels come from `android:listSeparatorTextViewStyle` (`Onecast.Material3.ListSeparator`, accent).
   - SESL's page colour is resource-fixed, but each piece has a theme hook the overlay re-points:
-    `roundedCornerColor` (content corners), `appBarLayoutStyle` / `collapsingToolbarLayoutStyle`
-    (`Onecast.Material3.*`, the collapsing one has a `values-night` twin for its dark parent),
-    `android:colorBackground`, status/navigation bar colours. The window background lives in a
-    separate `…Material3.Window` overlay so the translucent full player keeps its transparent window.
+    `roundedCornerColor` (content corners), `appBarLayoutStyle` / `collapsingToolbarLayoutStyle` /
+    `toolbarStyle` (`Onecast.Material3.*`; the collapsing toolbar and toolbar have `values-night`
+    twins for their dark parents), `android:colorBackground`, status/navigation bar colours. The
+    window background lives in a separate `…Material3.Window` overlay so the translucent full player
+    keeps its transparent window.
   - With pure-black mode on (dark), `…Material3.PureBlack` makes the page black too.
-  - Not themed: the typeface (stays the device font) and SESL-drawn widgets/dialogs keep their One
-    UI shapes; only their colours follow.
+  - Not themed: the typeface (stays the device font); SESL dialogs, popup menus and snackbars keep their One UI shapes (their colours and switches follow).
   - Back-stack screens compare `ExpressiveTheme.signature()` in `onResume` and `recreate()` on change.
 - **Bottom sheets** (`ui/queue/QueueSheet`, the Up Next queue): the SESL Material fork ships
   `BottomSheetDialogFragment`, so use it — there's no One UI sheet in oneui-design. Two things to

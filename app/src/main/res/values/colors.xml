@@ -69,6 +69,11 @@
     <color name="m3_primary">#FF6750A4</color>
     <color name="m3_on_primary">#FFFFFFFF</color>
     <color name="m3_error">#FFB3261E</color>
+    <color name="m3_primary_container">#FFEADDFF</color>
+    <color name="m3_on_primary_container">#FF21005D</color>
+    <color name="m3_secondary_container">#FFE8DEF8</color>
+    <color name="m3_on_secondary_container">#FF1D192B</color>
+    <color name="m3_surface_container_high">#FFECE6F0</color>
 
     <!-- surface: list groups and cards, on the page. Pure-black mode paints these black instead
          (ui/AmoledTheme.surface). -->

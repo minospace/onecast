@@ -3,7 +3,7 @@
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="2dp" />
-            <solid android:color="?attr/appDivider" />
+            <solid android:color="?attr/appTrack" />
         </shape>
     </item>
     <!-- Accent via the theme attribute, not @color/app_primary, so the fill follows the optional

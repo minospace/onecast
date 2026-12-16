@@ -1,6 +1,9 @@
 package be.miro.onecast
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import be.miro.onecast.ui.Material3
 import android.content.Context
 import be.miro.onecast.data.AppDatabase
 import be.miro.onecast.data.AppSettings
@@ -21,6 +24,24 @@ import java.io.File
 class OnecastApp : Application() {
 
     private val database by lazy { AppDatabase.get(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Material 3 theme, every screen: the large app bar's start-aligned title, and the press
+        // motion on its buttons.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                Material3.styleAppBar(activity)
+                Material3.decorate(activity)
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+    }
 
     private val downloadStore by lazy { DownloadStore(this) }
 

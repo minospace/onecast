@@ -49,6 +49,7 @@ class MainActivity : MediaActivity() {
 
         binding.miniPlayer.bind(playerConnection) { openPlayer() }
         binding.miniPlayer.reserveSpaceIn(binding.podcastGrid)
+        setUpAddFab()
         playerConnection.onUpdate = { binding.miniPlayer.refresh(playerConnection) }
 
         // Only on a fresh start: a rotation or theme recreate would otherwise ask again right after
@@ -85,7 +86,29 @@ class MainActivity : MediaActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.home, menu)
+        // The Material 3 theme has an extended FAB for this instead.
+        menu.findItem(R.id.action_add)?.isVisible = !Material3.isActive(this)
         return true
+    }
+
+    /**
+     * Material 3 theme: "Add podcast" as an extended FAB in the bottom corner, riding above the
+     * mini-player while that's showing, with room kept clear under the grid so it never covers the
+     * last row.
+     */
+    private fun setUpAddFab() {
+        if (!Material3.isActive(this)) return
+        val fab = binding.addFab
+        fab.visibility = View.VISIBLE
+        fab.setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
+        val margin = resources.getDimensionPixelSize(R.dimen.gutter)
+        fun follow() {
+            val mini = binding.miniPlayer
+            fab.translationY = if (mini.visibility == View.VISIBLE) -mini.height.toFloat() else 0f
+            binding.miniPlayer.extraSpace = fab.height + margin
+        }
+        binding.miniPlayer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> follow() }
+        fab.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> follow() }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

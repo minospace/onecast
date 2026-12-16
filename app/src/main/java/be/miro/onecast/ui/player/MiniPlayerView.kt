@@ -15,7 +15,13 @@ import be.miro.onecast.R
 import be.miro.onecast.playback.MediaItems
 import be.miro.onecast.playback.PlayerConnection
 import com.bumptech.glide.Glide
+import android.widget.FrameLayout
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import be.miro.onecast.ui.ExpressiveTheme
+import be.miro.onecast.ui.Material3
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import be.miro.onecast.ui.DesignTokens
 
@@ -33,6 +39,10 @@ class MiniPlayerView @JvmOverloads constructor(
     private val playPause: ImageButton
     private val skipForward: ImageButton
     private val progress: ProgressBar
+
+    /** Material 3 theme: a pill on primary-container, round artwork ringed by the progress. */
+    private val material3 = Material3.isActive(context)
+    private var ring: Material3.ProgressRingDrawable? = null
 
     /** The artwork view, exposed so the host can use it as a shared element into the full player. */
     val artView: ImageView get() = art
@@ -60,14 +70,52 @@ class MiniPlayerView @JvmOverloads constructor(
         playPause = findViewById(R.id.mini_play_pause)
         skipForward = findViewById(R.id.mini_skip_forward)
         progress = findViewById(R.id.mini_progress)
+        if (material3) styleMaterial3()
         visibility = GONE
         // Runs on every layout, including the first one after GONE → VISIBLE (the size may equal
         // the stale pre-GONE size); updateReservedSpace() is a no-op when nothing changed.
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateReservedSpace() }
     }
 
+    private fun styleMaterial3() {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        card.setBackgroundResource(R.drawable.m3_mini_player)
+        card.setPadding(dp(6), dp(6), dp(8), dp(6))
+        progress.visibility = GONE
+        val onContainer = ContextCompat.getColor(context, R.color.m3_on_primary_container)
+        title.setTextColor(onContainer)
+        subtitle.setTextColor(onContainer)
+        subtitle.alpha = 0.8f
+        val frame = findViewById<FrameLayout>(R.id.mini_art_frame)
+        frame.layoutParams = frame.layoutParams.apply {
+            width = dp(56)
+            height = dp(56)
+        }
+        frame.setPadding(dp(6), dp(6), dp(6), dp(6))
+        ring = Material3.ProgressRingDrawable(
+            context,
+            ColorUtils.setAlphaComponent(onContainer, 0x33),
+            ExpressiveTheme.accent(context),
+        ).also { frame.background = it }
+        // Clip the view, not just the bitmap, so the placeholder is round too.
+        art.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        art.clipToOutline = true
+    }
+
     private var spaceTarget: View? = null
     private var spaceBase = 0
+
+    /** Further room the list keeps clear below its content, mini-player or not (the M3 home FAB). */
+    var extraSpace = 0
+        set(value) {
+            field = value
+            updateReservedSpace()
+        }
 
     /**
      * The mini-player floats over [list] instead of shrinking it, so pad the list's bottom by the
@@ -82,7 +130,7 @@ class MiniPlayerView @JvmOverloads constructor(
 
     private fun updateReservedSpace() {
         val target = spaceTarget ?: return
-        val bottom = if (visibility == VISIBLE && height > 0) {
+        val bottom = extraSpace + if (visibility == VISIBLE && height > 0) {
             height + resources.getDimensionPixelSize(R.dimen.gutter)
         } else {
             spaceBase
@@ -135,6 +183,7 @@ class MiniPlayerView @JvmOverloads constructor(
         // in the media item so the bar shows the saved position instead of snapping to the start.
         val duration = c.duration.takeIf { it > 0 } ?: MediaItems.durationMs(item)
         progress.progress = if (duration > 0) ((c.currentPosition * 1000) / duration).toInt() else 0
+        ring?.level = progress.progress * 10
         // refresh() runs on every player tick (~2x/sec); only reload artwork when it changes.
         val artworkUri = md.artworkUri?.toString()
         if (artworkUri != loadedArtworkUri) {
@@ -144,7 +193,7 @@ class MiniPlayerView @JvmOverloads constructor(
             val artRadius = DesignTokens.radiusSm(context).toInt()
             Glide.with(art)
                 .load(md.artworkUri)
-                .transform(CenterCrop(), RoundedCorners(artRadius))
+                .transform(CenterCrop(), if (material3) CircleCrop() else RoundedCorners(artRadius))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
         }

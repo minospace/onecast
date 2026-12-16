@@ -42,7 +42,7 @@ class PodcastGridAdapter(
             title.text = podcast.title
             Glide.with(art)
                 .load(podcast.artworkUrl)
-                .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusSm(art.context).toInt()))
+                .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusArtwork(art.context).toInt()))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
             itemView.setOnClickListener { onClick(podcast) }

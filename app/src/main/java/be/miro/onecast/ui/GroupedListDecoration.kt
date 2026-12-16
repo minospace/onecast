@@ -18,6 +18,10 @@ import be.miro.onecast.R
  * sit together on one `surface` card with `radius-lg` (26dp) corners, separated by inset hairlines,
  * with `space-3` (12dp) between groups. Rows keep their own 12dp side margins (`Onecast.Row`).
  *
+ * Under the Material 3 theme the same groups are *segmented*, the M3 Expressive list style: every
+ * row is its own card, with small inner corners (`appListInnerRadius`), a 2dp gap between rows
+ * (`appListRowGap`) and no hairlines (`appListDividers`). All three come from the theme.
+ *
  * The decoration owns each grouped row's background rather than the adapter, because a row's place
  * in its group (first, middle, last, alone) changes whenever a neighbour is inserted or removed —
  * often without the row itself being rebound. Working it out at draw time keeps the corners right
@@ -35,6 +39,9 @@ class GroupedListDecoration(
 ) : RecyclerView.ItemDecoration() {
 
     private val radius = DesignTokens.radiusLg(context)
+    private val innerRadius = DesignTokens.listInnerRadius(context)
+    private val rowGap = DesignTokens.listRowGap(context).toInt()
+    private val dividers = DesignTokens.listDividers(context)
     private val dividerEndInset = context.resources.getDimensionPixelSize(R.dimen.row_padding_horizontal)
     private val groupGap = context.resources.getDimensionPixelSize(R.dimen.gutter)
     private val surface = AmoledTheme.surface(context)
@@ -48,8 +55,9 @@ class GroupedListDecoration(
         val position = parent.getChildAdapterPosition(view)
         if (position <= 0) return
         val group = groupOf(position) ?: return
-        // A gap above the first row of every group but the very first item.
-        if (groupOf(position - 1) != group) outRect.top = groupGap
+        // A gap above the first row of every group but the very first item, and the (M3-only) row
+        // gap inside a group.
+        outRect.top = if (groupOf(position - 1) != group) groupGap else rowGap
     }
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
@@ -68,6 +76,7 @@ class GroupedListDecoration(
     }
 
     override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        if (!dividers) return
         val count = parent.adapter?.itemCount ?: return
         for (i in 0 until parent.childCount) {
             val child = parent.getChildAt(i)
@@ -100,8 +109,8 @@ class GroupedListDecoration(
     }
 
     private fun background(shape: Shape): RippleDrawable {
-        val top = if (shape == Shape.FIRST || shape == Shape.SINGLE) radius else 0f
-        val bottom = if (shape == Shape.LAST || shape == Shape.SINGLE) radius else 0f
+        val top = if (shape == Shape.FIRST || shape == Shape.SINGLE) radius else innerRadius
+        val bottom = if (shape == Shape.LAST || shape == Shape.SINGLE) radius else innerRadius
         return rowBackground(surface, ripple, top, bottom)
     }
 

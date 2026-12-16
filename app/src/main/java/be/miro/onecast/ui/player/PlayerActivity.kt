@@ -41,6 +41,7 @@ import be.miro.onecast.playback.MediaItems
 import be.miro.onecast.playback.VideoMode
 import be.miro.onecast.ui.Format
 import be.miro.onecast.ui.MediaActivity
+import be.miro.onecast.ui.Material3
 import be.miro.onecast.ui.queue.QueueSheet
 import be.miro.onecast.ui.showUndo
 import com.bumptech.glide.Glide
@@ -74,7 +75,13 @@ class PlayerActivity : MediaActivity() {
     private var videoShowing = false
     private var videoAttached = false
 
-    private val hideScrubThumb = Runnable { binding.playerSeekbar.thumb?.alpha = 0 }
+    // The M3 slider's handle stays put: its track is drawn around it (see Material3.styleSlider).
+    private val hideScrubThumb = Runnable {
+        if (!Material3.isActive(this)) binding.playerSeekbar.thumb?.alpha = 0
+    }
+
+    /** What the play button last showed, so the M3 shape morph only runs on a change. */
+    private var shownPlaying: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,7 +104,11 @@ class PlayerActivity : MediaActivity() {
         binding.playerMarkPlayed.setOnClickListener { markPlayed() }
         binding.playerChapter.setOnClickListener { showChapterPicker() }
         binding.playerVideoToggle.setOnClickListener { toggleVideo() }
+        // Material 3 theme: connected button groups (pressing one widens it, its neighbours make room).
+        Material3.buttonGroup(binding.playerSkipBack, binding.playerPlayPause, binding.playerSkipForward)
+        Material3.buttonGroup(binding.playerSpeed, binding.playerMarkPlayed)
 
+        Material3.styleSlider(binding.playerSeekbar)
         binding.playerSeekbar.thumb = binding.playerSeekbar.thumb?.mutate()
         binding.playerSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -206,7 +217,7 @@ class PlayerActivity : MediaActivity() {
      * shadow on the exact same shape.
      */
     private fun clipArtToRoundedOutline() {
-        val radius = DesignTokens.radiusSm(this)
+        val radius = DesignTokens.radiusArtworkLarge(this)
         binding.playerArt.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, radius)
@@ -256,6 +267,10 @@ class PlayerActivity : MediaActivity() {
         binding.playerPlayPause.setImageResource(
             if (controller.playWhenReady) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded,
         )
+        if (shownPlaying != controller.playWhenReady) {
+            Material3.morphPlayButton(binding.playerPlayPause, controller.playWhenReady, animate = shownPlaying != null)
+            shownPlaying = controller.playWhenReady
+        }
         binding.playerPlayPause.contentDescription =
             getString(if (controller.playWhenReady) R.string.action_pause else R.string.action_play)
         binding.playerSpeed.text = formatSpeed(controller.playbackParameters.speed)
