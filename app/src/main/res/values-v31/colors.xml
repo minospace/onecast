@@ -15,6 +15,22 @@
          below this one only takes effect when the user turns the setting on. -->
     <color name="app_primary_expressive">@android:color/system_accent1_600</color>
 
+    <!-- Material 3 theme roles on Android 12–13, from the wallpaper's tonal palettes. The system only
+         publishes a few tones per palette before Android 14 (values-v34 has the exact roles), so the
+         surface ladder uses the nearest ones: surface T99, groups T95 (neutral-variant, so they
+         separate from the page), fields and chips T90. Error has no system palette: M3 baseline. -->
+    <color name="m3_surface">@android:color/system_neutral1_10</color>
+    <color name="m3_surface_container_low">@android:color/system_neutral1_50</color>
+    <color name="m3_surface_container">@android:color/system_neutral2_50</color>
+    <color name="m3_surface_container_highest">@android:color/system_neutral1_100</color>
+    <color name="m3_outline">@android:color/system_neutral2_500</color>
+    <color name="m3_outline_variant">@android:color/system_neutral2_200</color>
+    <color name="m3_on_surface">@android:color/system_neutral1_900</color>
+    <color name="m3_on_surface_variant">@android:color/system_neutral2_700</color>
+    <color name="m3_primary">@android:color/system_accent1_600</color>
+    <color name="m3_on_primary">@android:color/system_accent1_0</color>
+    <color name="m3_error">#FFB3261E</color>
+
     <!-- surfaceContainer-ish: a faintly wallpaper-tinted card, not flat white. -->
     <color name="widget_surface">@android:color/system_accent2_50</color>
     <color name="widget_surface_stroke">@android:color/system_accent2_100</color>

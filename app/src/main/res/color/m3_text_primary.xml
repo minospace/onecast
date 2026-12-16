@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme body text: on-surface, at the design system's 38% disabled-content opacity
+     when disabled (a plain colour would lose the disabled state textColorPrimary normally has). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="@color/m3_on_surface" android:state_enabled="false" />
+    <item android:color="@color/m3_on_surface" />
+</selector>

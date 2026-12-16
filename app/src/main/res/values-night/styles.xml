@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark twin of the Material 3 theme's collapsing-toolbar hook (see values/styles.xml):
+         OneUITheme uses the dark CollapsingToolbar style at night, so this keeps that parent. -->
+    <style name="Onecast.Material3.CollapsingToolbar" parent="Widget.Design.CollapsingToolbar">
+        <item name="android:background">?attr/appPage</item>
+    </style>
+</resources>

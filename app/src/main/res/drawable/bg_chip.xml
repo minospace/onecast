@@ -7,8 +7,8 @@
     <ripple android:color="?android:attr/colorControlHighlight">
         <item>
             <shape android:shape="rectangle">
-                <corners android:radius="999dp" />
-                <solid android:color="@color/app_surface_container" />
+                <corners android:radius="?attr/appRadiusChip" />
+                <solid android:color="?attr/appSurfaceContainer" />
             </shape>
         </item>
     </ripple>

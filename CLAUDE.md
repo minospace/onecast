@@ -174,6 +174,30 @@ app/src/main/java/be/miro/onecast/
   The home-screen widget is the deliberate exception: it's always Material You on API 31+ and
   ignores this toggle, because a launcher-hosted widget can't read the app's theme or settings at
   inflate time.
+- **Material 3 theme** (Settings → "Material 3 theme", off by default): swaps the whole One UI 9
+  Style look for the user's **Material 3 design system** (artifact "Material 3"): M3 colour roles
+  for page/cards/text/dividers/accent and the M3 corner scale. It's `ThemeOverlay.Onecast.Material3`,
+  layered on by `ExpressiveTheme.apply()` (same call, same "before `setContentView`" rule) and it
+  supersedes the accent-only option, which Settings hides while it's on. Mapping: page → `surface`,
+  groups/cards → `surface-container`, raised → `surface-container-low`, fields/chips/tonal →
+  `surface-container-highest`, divider → `outline-variant`, danger → `error`; corners sm 8 / md 16 /
+  lg 12 / xl 28 / chip 8. The `m3_*` colours are the system's own M3 roles on API 34+
+  (`values-v34`), tonal-palette approximations on 31–33 and the M3 baseline below.
+  - This works because **every design token is also a theme attribute** (`?attr/appPage`,
+    `appSurface`, `appSurfaceRaised`, `appSurfaceContainer`, `appDivider`, `appOutline`,
+    `appDanger`, `appOnPrimary`, `appRadiusSm/Md/Lg/Xl/Chip` in `values/attrs.xml`; `AppTheme` points
+    them at `app_*`/`radius_*`). **Reference the attribute, never `@color/app_*` or
+    `@dimen/radius_*`**, and from code use `ui/DesignTokens` (or `AmoledTheme.surface`), or that
+    view stays One UI under the M3 theme. The home-screen widget is again the exception.
+  - SESL's page colour is resource-fixed, but each piece has a theme hook the overlay re-points:
+    `roundedCornerColor` (content corners), `appBarLayoutStyle` / `collapsingToolbarLayoutStyle`
+    (`Onecast.Material3.*`, the collapsing one has a `values-night` twin for its dark parent),
+    `android:colorBackground`, status/navigation bar colours. The window background lives in a
+    separate `…Material3.Window` overlay so the translucent full player keeps its transparent window.
+  - With pure-black mode on (dark), `…Material3.PureBlack` makes the page black too.
+  - Not themed: the typeface (stays the device font) and SESL-drawn widgets/dialogs keep their One
+    UI shapes; only their colours follow.
+  - Back-stack screens compare `ExpressiveTheme.signature()` in `onResume` and `recreate()` on change.
 - **Bottom sheets** (`ui/queue/QueueSheet`, the Up Next queue): the SESL Material fork ships
   `BottomSheetDialogFragment`, so use it — there's no One UI sheet in oneui-design. Two things to
   copy: the fragment's own theme (`Onecast.BottomSheetDialog`) only strips the modal's background so
@@ -263,7 +287,7 @@ emulator @podcast_test -no-window -no-audio -no-snapshot -no-boot-anim \
 swipe-refresh, streaming playback (background service, lock-screen controls, skip ±, speed),
 mini-player + full player with a shared-element artwork transition, mark played (manual/bulk/auto,
 with Undo), resume positions, home-screen widget, light/dark following the system, optional
-Material You accent and pure-black dark mode, live search while typing, episode downloads/offline
+Material You accent, an optional Material 3 theme and pure-black dark mode, live search while typing, episode downloads/offline
 playback, video podcasts (audio first, with a toggle to watch), in-app updates from GitHub releases, JSON backup export/import in
 Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next,
 preferences; import merges and never deletes; local podcasts and downloads are left out).

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme secondary text and icons: on-surface-variant (38% when disabled). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="@color/m3_on_surface_variant" android:state_enabled="false" />
+    <item android:color="@color/m3_on_surface_variant" />
+</selector>

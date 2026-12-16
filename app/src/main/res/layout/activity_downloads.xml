@@ -16,7 +16,7 @@
             android:id="@+id/download_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/app_content_background"
+            android:background="?attr/appPage"
             android:clipToPadding="false"
             android:paddingTop="8dp"
             android:paddingBottom="24dp" />

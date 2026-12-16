@@ -2,8 +2,8 @@
 <!-- Bottom sheet: surface-raised with radius-xl top corners. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/app_surface_raised" />
+    <solid android:color="?attr/appSurfaceRaised" />
     <corners
-        android:topLeftRadius="@dimen/radius_xl"
-        android:topRightRadius="@dimen/radius_xl" />
+        android:topLeftRadius="?attr/appRadiusXl"
+        android:topRightRadius="?attr/appRadiusXl" />
 </shape>

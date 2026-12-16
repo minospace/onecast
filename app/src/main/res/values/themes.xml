@@ -8,6 +8,20 @@
         <item name="android:colorAccent">@color/app_primary</item>
         <item name="colorControlActivated">@color/app_primary</item>
         <item name="appPrimaryText">@color/app_primary_text</item>
+        <!-- One UI 9 Style tokens (see attrs.xml); ThemeOverlay.Onecast.Material3 re-points them. -->
+        <item name="appPage">@color/app_content_background</item>
+        <item name="appSurface">@color/app_surface</item>
+        <item name="appSurfaceRaised">@color/app_surface_raised</item>
+        <item name="appSurfaceContainer">@color/app_surface_container</item>
+        <item name="appDivider">@color/app_divider</item>
+        <item name="appOutline">@color/app_outline</item>
+        <item name="appDanger">@color/app_danger</item>
+        <item name="appOnPrimary">@color/app_on_primary</item>
+        <item name="appRadiusSm">@dimen/radius_sm</item>
+        <item name="appRadiusMd">@dimen/radius_md</item>
+        <item name="appRadiusLg">@dimen/radius_lg</item>
+        <item name="appRadiusXl">@dimen/radius_xl</item>
+        <item name="appRadiusChip">999dp</item>
         <!-- Enable shared-element / window content transitions (mini-player → full player). -->
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowContentTransitions">true</item>
@@ -40,13 +54,81 @@
         <item name="appPrimaryText">@color/app_primary_expressive</item>
     </style>
 
+    <!-- Opt-in Material 3 theme (Settings → "Material 3 theme"), built from the Material 3 design
+         system's colour roles and shape scale. Layered on at runtime by ui/ExpressiveTheme, like the
+         accent overlay above, and it supersedes that one: the accent is M3 `primary` here anyway.
+         Role mapping (design-system token → M3 role):
+           page → surface, surface (groups/cards) → surface-container,
+           surface-raised (sheets, mini-player) → surface-container-low,
+           surface-container (fields, chips, tonal buttons) → surface-container-highest,
+           divider → outline-variant, outline → outline, danger → error,
+           text → on-surface / on-surface-variant, accent → primary / on-primary.
+         The m3_* colours are the wallpaper-derived system roles on Android 14+ (values-v34),
+         tonal-palette approximations on 12–13 (values-v31) and the M3 baseline below that.
+         Shape follows the M3 corner scale: cards corner-medium, the floating player corner-large,
+         sheets corner-extra-large, chips corner-small, artwork corner-small.
+
+         SESL paints its app bar, the content area's rounded corners and the window from fixed
+         resources, but each also honours a theme hook, which is what the last block re-points. -->
+    <style name="ThemeOverlay.Onecast.Material3" parent="">
+        <item name="colorPrimary">@color/m3_primary</item>
+        <item name="colorAccent">@color/m3_primary</item>
+        <item name="android:colorAccent">@color/m3_primary</item>
+        <item name="colorControlActivated">@color/m3_primary</item>
+        <item name="appPrimaryText">@color/m3_primary</item>
+        <item name="appOnPrimary">@color/m3_on_primary</item>
+
+        <item name="appPage">@color/m3_surface</item>
+        <item name="appSurface">@color/m3_surface_container</item>
+        <item name="appSurfaceRaised">@color/m3_surface_container_low</item>
+        <item name="appSurfaceContainer">@color/m3_surface_container_highest</item>
+        <item name="appDivider">@color/m3_outline_variant</item>
+        <item name="appOutline">@color/m3_outline</item>
+        <item name="appDanger">@color/m3_error</item>
+        <item name="android:textColorPrimary">@color/m3_text_primary</item>
+        <item name="android:textColorSecondary">@color/m3_text_secondary</item>
+
+        <item name="appRadiusSm">8dp</item>    <!-- corner-small -->
+        <item name="appRadiusMd">16dp</item>   <!-- corner-large -->
+        <item name="appRadiusLg">12dp</item>   <!-- corner-medium -->
+        <item name="appRadiusXl">28dp</item>   <!-- corner-extra-large -->
+        <item name="appRadiusChip">8dp</item>  <!-- corner-small -->
+
+        <item name="android:colorBackground">@color/m3_surface</item>
+        <item name="android:statusBarColor">@color/m3_surface</item>
+        <item name="android:navigationBarColor">@color/m3_surface</item>
+        <item name="roundedCornerColor">@color/m3_surface</item>
+        <item name="appBarLayoutStyle">@style/Onecast.Material3.AppBarLayout</item>
+        <item name="collapsingToolbarLayoutStyle">@style/Onecast.Material3.CollapsingToolbar</item>
+    </style>
+
+    <!-- The window background, kept apart from the overlay above because the full player's window
+         is transparent on purpose (PlayerTheme) and must stay so. -->
+    <style name="ThemeOverlay.Onecast.Material3.Window" parent="">
+        <item name="android:windowBackground">@color/m3_surface</item>
+    </style>
+
+    <!-- Material 3 theme + "Pure black dark mode": the page goes black as well as the cards, the
+         same all-black look the option gives the One UI theme. Only applied in dark mode. -->
+    <style name="ThemeOverlay.Onecast.Material3.PureBlack" parent="">
+        <item name="appPage">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="roundedCornerColor">@android:color/black</item>
+    </style>
+
+    <style name="ThemeOverlay.Onecast.Material3.PureBlack.Window" parent="">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
     <!-- Bottom sheets (Up Next). Only the dialog window comes from here: the sheet's *content* is
          inflated with the host activity's context (see QueueSheet), so the One UI day/night colours
          and the optional Expressive accent still resolve. The modal's own background is cleared so
          the rounded @drawable/bg_bottom_sheet surface shows through. -->
     <style name="Onecast.BottomSheetDialog" parent="Theme.Design.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Onecast.BottomSheet</item>
-        <item name="android:navigationBarColor">@color/app_surface_raised</item>
+        <item name="android:navigationBarColor">?attr/appSurfaceRaised</item>
     </style>
 
     <style name="Onecast.BottomSheet" parent="Widget.Design.BottomSheet.Modal">

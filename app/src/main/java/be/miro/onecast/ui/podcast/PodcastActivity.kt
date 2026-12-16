@@ -173,7 +173,9 @@ class PodcastActivity : MediaActivity() {
         // the files, which is what they picked.
         val ordered = if (isLocal) episodes.sortedWith(compareBy({ it.pubDate }, { it.id })) else episodes
         val visible = if (hidePlayed) ordered.filter { !it.isPlayed } else ordered
-        adapter.submit(podcast, visible)
+        // Counted over every episode, not just the visible ones — hiding played rows doesn't
+        // change what's left to hear.
+        adapter.submit(podcast, visible, EpisodeAdapter.Remaining.of(episodes))
         binding.emptyView.visibility =
             if (isLocal && episodes.isEmpty()) View.VISIBLE else View.GONE
     }

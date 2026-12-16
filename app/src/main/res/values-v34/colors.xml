@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 theme roles on Android 14+: the system's own wallpaper-derived M3 colour roles,
+         so the app matches Google's apps and the system UI exactly. Light scheme; dark in
+         values-night-v34/. -->
+    <color name="m3_surface">@android:color/system_surface_light</color>
+    <color name="m3_surface_container_low">@android:color/system_surface_container_low_light</color>
+    <color name="m3_surface_container">@android:color/system_surface_container_light</color>
+    <color name="m3_surface_container_highest">@android:color/system_surface_container_highest_light</color>
+    <color name="m3_outline">@android:color/system_outline_light</color>
+    <color name="m3_outline_variant">@android:color/system_outline_variant_light</color>
+    <color name="m3_on_surface">@android:color/system_on_surface_light</color>
+    <color name="m3_on_surface_variant">@android:color/system_on_surface_variant_light</color>
+    <color name="m3_primary">@android:color/system_primary_light</color>
+    <color name="m3_on_primary">@android:color/system_on_primary_light</color>
+    <color name="m3_error">@android:color/system_error_light</color>
+</resources>

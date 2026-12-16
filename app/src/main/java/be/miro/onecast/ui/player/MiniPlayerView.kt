@@ -17,6 +17,7 @@ import be.miro.onecast.playback.PlayerConnection
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import be.miro.onecast.ui.DesignTokens
 
 /** Persistent bottom mini-player; shows the currently loaded episode and a play/pause toggle. */
 class MiniPlayerView @JvmOverloads constructor(
@@ -140,7 +141,7 @@ class MiniPlayerView @JvmOverloads constructor(
             loadedArtworkUri = artworkUri
             // Concentric with the card: its 18dp radius (radius-md) minus the 6dp padding leaves the
             // 12dp thumbnail radius (radius-sm), which also matches the placeholder drawable.
-            val artRadius = resources.getDimensionPixelSize(R.dimen.radius_sm)
+            val artRadius = DesignTokens.radiusSm(context).toInt()
             Glide.with(art)
                 .load(md.artworkUri)
                 .transform(CenterCrop(), RoundedCorners(artRadius))

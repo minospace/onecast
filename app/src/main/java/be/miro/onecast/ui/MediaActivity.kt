@@ -58,14 +58,14 @@ abstract class MediaActivity : AppCompatActivity() {
     }
 
     private var amoledApplied = false
-    private var expressiveApplied = false
+    private var themeApplied = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Before any subclass calls setContentView: the accent overlay only reaches views that are
         // inflated after it's layered onto the theme.
         ExpressiveTheme.apply(this)
-        expressiveApplied = ExpressiveTheme.isActive(this)
+        themeApplied = ExpressiveTheme.signature(this)
         playerConnection = PlayerConnection(this, lifecycle)
         // Baseline for the onResume check below, so it fires only when the setting actually
         // changes while we're in the back stack (the group surfaces are painted at inflation).
@@ -77,7 +77,7 @@ abstract class MediaActivity : AppCompatActivity() {
         // Either theming setting may have been toggled (e.g. on the Settings screen) while this
         // activity sat in the back stack; rebuild so the new background/accent takes effect.
         if (AmoledTheme.isActive(this) != amoledApplied ||
-            ExpressiveTheme.isActive(this) != expressiveApplied
+            ExpressiveTheme.signature(this) != themeApplied
         ) {
             recreate()
         }

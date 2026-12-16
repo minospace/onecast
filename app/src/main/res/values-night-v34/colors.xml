@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 theme roles on Android 14+, dark scheme (see values-v34/colors.xml). -->
+    <color name="m3_surface">@android:color/system_surface_dark</color>
+    <color name="m3_surface_container_low">@android:color/system_surface_container_low_dark</color>
+    <color name="m3_surface_container">@android:color/system_surface_container_dark</color>
+    <color name="m3_surface_container_highest">@android:color/system_surface_container_highest_dark</color>
+    <color name="m3_outline">@android:color/system_outline_dark</color>
+    <color name="m3_outline_variant">@android:color/system_outline_variant_dark</color>
+    <color name="m3_on_surface">@android:color/system_on_surface_dark</color>
+    <color name="m3_on_surface_variant">@android:color/system_on_surface_variant_dark</color>
+    <color name="m3_primary">@android:color/system_primary_dark</color>
+    <color name="m3_on_primary">@android:color/system_on_primary_dark</color>
+    <color name="m3_error">@android:color/system_error_dark</color>
+</resources>

@@ -2,7 +2,6 @@ package be.miro.onecast.ui
 
 import android.view.View
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import be.miro.onecast.R
 import com.google.android.material.snackbar.Snackbar
 
@@ -15,7 +14,7 @@ fun AlertDialog.Builder.showDestructive(): AlertDialog {
     val dialog = create()
     dialog.setOnShowListener {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            ?.setTextColor(ContextCompat.getColor(dialog.context, R.color.app_danger))
+            ?.setTextColor(DesignTokens.danger(dialog.context))
     }
     dialog.show()
     return dialog

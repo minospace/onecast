@@ -17,7 +17,7 @@
             android:id="@+id/episode_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/app_content_background"
+            android:background="?attr/appPage"
             android:clipToPadding="false"
             android:paddingBottom="24dp" />
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

@@ -32,6 +32,11 @@
     <string name="action_mark_all_played">Mark all as played</string>
     <string name="action_mark_all_unplayed">Mark all as unplayed</string>
     <string name="action_unsubscribe">Unsubscribe</string>
+    <plurals name="podcast_unplayed_count">
+        <item quantity="one">%1$d unplayed</item>
+        <item quantity="other">%1$d unplayed</item>
+    </plurals>
+    <string name="podcast_remaining_time">%1$s left</string>
     <plurals name="mark_all_played_title">
         <item quantity="one">Mark %1$d episode as played?</item>
         <item quantity="other">Mark all %1$d episodes as played?</item>
@@ -178,6 +183,8 @@
     <string name="settings_autoqueue_title">Queue newer episodes</string>
     <string name="settings_autoqueue_summary">When you start an episode, automatically add that podcast\'s newer unplayed episodes to Up Next, oldest first.</string>
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_material3_title">Material 3 theme</string>
+    <string name="settings_material3_summary">Use Google\'s Material 3 look instead of One UI: colours taken from your wallpaper for the background, cards and text, with Material 3 corner shapes.</string>
     <string name="settings_expressive_title">Material You colours</string>
     <string name="settings_expressive_summary">Tint the accent with the Material 3 Expressive palette taken from your wallpaper, instead of the One UI blue. Backgrounds stay unchanged.</string>
     <string name="settings_amoled_title">Pure black dark mode</string>

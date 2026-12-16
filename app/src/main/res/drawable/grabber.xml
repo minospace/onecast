@@ -2,6 +2,6 @@
 <!-- 36×4dp drag handle: the outline colour at 60%, as the design system's sheet handle. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/app_outline" />
+    <solid android:color="?attr/appOutline" />
     <corners android:radius="2dp" />
 </shape>

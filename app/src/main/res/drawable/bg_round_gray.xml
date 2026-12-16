@@ -4,7 +4,7 @@
     android:color="?android:attr/colorControlHighlight">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/app_surface_container" />
+            <solid android:color="?attr/appSurfaceContainer" />
         </shape>
     </item>
 </ripple>

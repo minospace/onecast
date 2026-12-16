@@ -5,7 +5,7 @@
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="999dp" />
-            <solid android:color="@color/app_surface_container" />
+            <solid android:color="?attr/appSurfaceContainer" />
         </shape>
     </item>
 </ripple>

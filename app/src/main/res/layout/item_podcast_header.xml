@@ -24,6 +24,16 @@
         android:layout_marginTop="12dp"
         android:gravity="center" />
 
+    <!-- How much listening is left: every unplayed episode, minus what's already been heard. -->
+    <TextView
+        android:id="@+id/header_remaining"
+        style="@style/Onecast.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/header_description"
         style="@style/Onecast.Text.Body.Secondary"

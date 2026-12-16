@@ -4,4 +4,23 @@
          the playing episode. Separate from colorPrimary because the fill blue is too dark to read
          as text on the dark surfaces; ThemeOverlay.Onecast.Expressive re-points it too. -->
     <attr name="appPrimaryText" format="color|reference" />
+
+    <!-- The design-system tokens as theme attributes, so a theme overlay can swap the whole palette
+         and shape scale at once (ThemeOverlay.Onecast.Material3, Settings → "Material 3 theme").
+         AppTheme points each one at its One UI 9 Style value (app_<token>, radius_*). Reference
+         these (?attr/appSurface) rather than @color/app_surface, or that view stays One UI while
+         the rest of the app moves. -->
+    <attr name="appPage" format="color|reference" />             <!-- bg -->
+    <attr name="appSurface" format="color|reference" />          <!-- surface: list groups, cards -->
+    <attr name="appSurfaceRaised" format="color|reference" />    <!-- surface-raised: sheets, mini-player -->
+    <attr name="appSurfaceContainer" format="color|reference" /> <!-- surface-container: fields, chips, tonal -->
+    <attr name="appDivider" format="color|reference" />
+    <attr name="appOutline" format="color|reference" />
+    <attr name="appDanger" format="color|reference" />
+    <attr name="appOnPrimary" format="color|reference" />
+    <attr name="appRadiusSm" format="dimension" />   <!-- thumbnails, artwork -->
+    <attr name="appRadiusMd" format="dimension" />   <!-- the mini-player -->
+    <attr name="appRadiusLg" format="dimension" />   <!-- list groups and cards -->
+    <attr name="appRadiusXl" format="dimension" />   <!-- top corners of sheets -->
+    <attr name="appRadiusChip" format="dimension" /> <!-- chips: a pill in One UI, corner-small in M3 -->
 </resources>

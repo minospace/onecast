@@ -64,6 +64,14 @@ class AppSettings(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_EXPRESSIVE_COLOR, false)
 
     /**
+     * Swap the One UI 9 Style look for the Material 3 design system: M3 colour roles (from the
+     * wallpaper on Android 12+) for the page, cards, text and accent, and the M3 corner scale. See
+     * ui/ExpressiveTheme. Supersedes [expressiveColor], whose accent it already includes.
+     */
+    val material3Theme: Boolean
+        get() = prefs.getBoolean(KEY_MATERIAL3_THEME, false)
+
+    /**
      * The playback speeds the player cycles through, sorted ascending. The user picks which ones
      * to include in Settings; an empty selection falls back to normal speed so the chip never dies.
      */
@@ -104,6 +112,7 @@ class AppSettings(private val prefs: SharedPreferences) {
         const val KEY_FORWARD_SECONDS = "forward_seconds"
         const val KEY_AMOLED_BLACK = "amoled_black"
         const val KEY_EXPRESSIVE_COLOR = "expressive_color"
+        const val KEY_MATERIAL3_THEME = "material3_theme"
         const val KEY_PLAYBACK_SPEEDS = "playback_speeds"
         const val KEY_CHECK_UPDATES = "check_updates"
         const val KEY_BETA_UPDATES = "beta_updates"

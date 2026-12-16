@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import androidx.annotation.ColorInt
-import androidx.core.content.ContextCompat
-import be.miro.onecast.R
 import be.miro.onecast.appSettings
 
 /**
@@ -15,7 +13,7 @@ import be.miro.onecast.appSettings
  * the Up Next sheet edge) keep enough of a lift to stay visible. Only applies in dark mode.
  *
  * Code that paints a group surface asks [surface] for its colour rather than reading
- * [R.color.app_surface], so it follows this option.
+ * [DesignTokens.surface], so it follows this option.
  */
 object AmoledTheme {
 
@@ -29,5 +27,5 @@ object AmoledTheme {
     /** The colour of list groups and cards: the design-system `surface`, or black in this mode. */
     @ColorInt
     fun surface(context: Context): Int =
-        if (isActive(context)) Color.BLACK else ContextCompat.getColor(context, R.color.app_surface)
+        if (isActive(context)) Color.BLACK else DesignTokens.surface(context)
 }

@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.util.SeslRoundedCorner
-import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -102,6 +101,15 @@ class SettingsActivity : AppCompatActivity() {
             // The accent overlay is layered on in onCreate, so it only reaches a freshly inflated
             // screen; rebuild so this one recolours under the user straight away.
             findPreference<Preference>(AppSettings.KEY_EXPRESSIVE_COLOR)?.setOnPreferenceChangeListener { _, _ ->
+                view?.post { activity?.recreate() }
+                true
+            }
+
+            // The Material 3 theme already includes the Material You accent, so that switch would do
+            // nothing while it's on: hide it rather than leave a dead control.
+            findPreference<Preference>(AppSettings.KEY_EXPRESSIVE_COLOR)?.isVisible =
+                !ExpressiveTheme.isMaterial3(requireContext())
+            findPreference<Preference>(AppSettings.KEY_MATERIAL3_THEME)?.setOnPreferenceChangeListener { _, _ ->
                 view?.post { activity?.recreate() }
                 true
             }
@@ -245,8 +253,8 @@ class SettingsActivity : AppCompatActivity() {
          *  - the category subheaders are painted the window colour so they read as gaps between cards.
          */
         private fun applyCardStyle() {
-            val card = ContextCompat.getColor(requireContext(), R.color.app_surface)
-            val window = ContextCompat.getColor(requireContext(), R.color.app_content_background)
+            val card = AmoledTheme.surface(requireContext())
+            val window = DesignTokens.page(requireContext())
             seslSetRoundedCorner(true)
             listView.setBackgroundColor(card)
             listView.seslSetFillBottomEnabled(true)

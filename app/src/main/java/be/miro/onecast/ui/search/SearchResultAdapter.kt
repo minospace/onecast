@@ -11,6 +11,7 @@ import be.miro.onecast.feed.PodcastSearchResult
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import be.miro.onecast.ui.DesignTokens
 
 class SearchResultAdapter(
     private val onClick: (PodcastSearchResult) -> Unit,
@@ -43,7 +44,7 @@ class SearchResultAdapter(
             author.text = result.author ?: ""
             Glide.with(art)
                 .load(result.artworkUrl)
-                .transform(CenterCrop(), RoundedCorners(art.resources.getDimensionPixelSize(R.dimen.radius_sm)))
+                .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusSm(art.context).toInt()))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
             itemView.setOnClickListener { onClick(result) }

@@ -59,6 +59,12 @@
     <PreferenceCategory app:title="@string/settings_section_appearance">
 
         <SwitchPreferenceCompat
+            app:key="material3_theme"
+            app:title="@string/settings_material3_title"
+            app:summary="@string/settings_material3_summary"
+            app:defaultValue="false" />
+
+        <SwitchPreferenceCompat
             app:key="expressive_color"
             app:title="@string/settings_expressive_title"
             app:summary="@string/settings_expressive_summary"

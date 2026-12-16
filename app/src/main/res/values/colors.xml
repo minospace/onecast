@@ -54,6 +54,22 @@
          variants re-point it at the system tonal palette, the same source the widget already uses. -->
     <color name="app_primary_expressive">#FF6750A4</color>
 
+    <!-- Material 3 theme colour roles (Settings → "Material 3 theme", ThemeOverlay.Onecast.Material3),
+         named after the Material 3 design system's roles. These are the M3 baseline light scheme
+         (seed #6750A4), the fallback below Android 12. values-v31/ approximates the wallpaper
+         palette from the system tonal palettes; values-v34/ uses the system's own M3 roles. -->
+    <color name="m3_surface">#FFFEF7FF</color>
+    <color name="m3_surface_container_low">#FFF7F2FA</color>
+    <color name="m3_surface_container">#FFF3EDF7</color>
+    <color name="m3_surface_container_highest">#FFE6E0E9</color>
+    <color name="m3_outline">#FF79747E</color>
+    <color name="m3_outline_variant">#FFCAC4D0</color>
+    <color name="m3_on_surface">#FF1D1B20</color>
+    <color name="m3_on_surface_variant">#FF49454F</color>
+    <color name="m3_primary">#FF6750A4</color>
+    <color name="m3_on_primary">#FFFFFFFF</color>
+    <color name="m3_error">#FFB3261E</color>
+
     <!-- surface: list groups and cards, on the page. Pure-black mode paints these black instead
          (ui/AmoledTheme.surface). -->
     <color name="app_surface">#FFFFFFFF</color>

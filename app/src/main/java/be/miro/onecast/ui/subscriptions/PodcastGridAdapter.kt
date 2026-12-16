@@ -13,6 +13,7 @@ import be.miro.onecast.data.Podcast
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import be.miro.onecast.ui.DesignTokens
 
 class PodcastGridAdapter(
     private val onClick: (Podcast) -> Unit,
@@ -41,7 +42,7 @@ class PodcastGridAdapter(
             title.text = podcast.title
             Glide.with(art)
                 .load(podcast.artworkUrl)
-                .transform(CenterCrop(), RoundedCorners(art.resources.getDimensionPixelSize(R.dimen.radius_sm)))
+                .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusSm(art.context).toInt()))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
             itemView.setOnClickListener { onClick(podcast) }

@@ -16,6 +16,7 @@ import be.miro.onecast.ui.Format
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import be.miro.onecast.ui.DesignTokens
 
 /** Header (artwork/author/description) followed by the episode rows. */
 class EpisodeAdapter(
@@ -26,6 +27,7 @@ class EpisodeAdapter(
 
     private var podcast: Podcast? = null
     private var episodes: List<Episode> = emptyList()
+    private var remaining = Remaining(0, 0)
     private var currentEpisodeId: Long? = null
     private var downloadingIds: Set<Long> = emptySet()
     private var descriptionExpanded = false
@@ -37,12 +39,20 @@ class EpisodeAdapter(
      * against the previous list avoids rebinding (and re-decoding artwork for) every row on each
      * of those emissions.
      */
-    fun submit(podcast: Podcast?, episodes: List<Episode>) {
+    fun submit(podcast: Podcast?, episodes: List<Episode>, remaining: Remaining) {
         val oldPodcast = this.podcast
         val oldEpisodes = this.episodes
+        val oldRemaining = this.remaining
         this.podcast = podcast
         this.episodes = episodes
-        if (podcast != oldPodcast) notifyItemChanged(0)
+        this.remaining = remaining
+        if (podcast != oldPodcast) {
+            notifyItemChanged(0)
+        } else if (remaining != oldRemaining) {
+            // Only the summary line moved (e.g. playback saved its position) — rebind just that
+            // text, not the artwork.
+            notifyItemChanged(0, PAYLOAD_REMAINING)
+        }
         val diff = DiffUtil.calculateDiff(EpisodeDiffCallback(oldEpisodes, episodes))
         diff.dispatchUpdatesTo(HeaderOffsetListUpdateCallback(this))
     }
@@ -88,6 +98,18 @@ class EpisodeAdapter(
         }
     }
 
+    override fun onBindViewHolder(
+        holder: RecyclerView.ViewHolder,
+        position: Int,
+        payloads: MutableList<Any>,
+    ) {
+        if (holder is HeaderHolder && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_REMAINING }) {
+            holder.bindRemaining()
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         if (holder is HeaderHolder) {
             holder.bind(podcast)
@@ -99,11 +121,32 @@ class EpisodeAdapter(
     private inner class HeaderHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val art: ImageView = view.findViewById(R.id.header_art)
         private val author: TextView = view.findViewById(R.id.header_author)
+        private val remainingText: TextView = view.findViewById(R.id.header_remaining)
         private val description: TextView = view.findViewById(R.id.header_description)
+
+        fun bindRemaining() {
+            val context = remainingText.context
+            if (remaining.unplayedCount == 0) {
+                remainingText.visibility = View.GONE
+                return
+            }
+            val parts = mutableListOf(
+                context.resources.getQuantityString(
+                    R.plurals.podcast_unplayed_count,
+                    remaining.unplayedCount,
+                    remaining.unplayedCount,
+                ),
+            )
+            Format.durationLabel(remaining.remainingMs).takeIf { it.isNotBlank() }
+                ?.let { parts += context.getString(R.string.podcast_remaining_time, it) }
+            remainingText.text = parts.joinToString("  ·  ")
+            remainingText.visibility = View.VISIBLE
+        }
 
         fun bind(podcast: Podcast?) {
             author.text = podcast?.author ?: ""
             author.visibility = if (podcast?.author.isNullOrBlank()) View.GONE else View.VISIBLE
+            bindRemaining()
             val rawDescription = podcast?.description
             description.text = rawDescription?.let {
                 HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_COMPACT).trim()
@@ -116,7 +159,7 @@ class EpisodeAdapter(
             }
             Glide.with(art)
                 .load(podcast?.artworkUrl)
-                .transform(CenterCrop(), RoundedCorners(art.resources.getDimensionPixelSize(R.dimen.radius_md)))
+                .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusMd(art.context).toInt()))
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
         }
@@ -218,9 +261,31 @@ class EpisodeAdapter(
         }
     }
 
+    /**
+     * Listening left in the podcast: how many episodes are unplayed and their combined duration,
+     * minus what's already been heard of any part-played one. Kept to whole minutes so the header
+     * doesn't rebind on every few-second position save.
+     */
+    data class Remaining(val unplayedCount: Int, val remainingMs: Long) {
+        companion object {
+            fun of(episodes: List<Episode>): Remaining {
+                var count = 0
+                var ms = 0L
+                for (e in episodes) {
+                    if (e.isPlayed) continue
+                    count++
+                    // Unknown durations (0) add nothing; feeds that under-report never go negative.
+                    ms += (e.durationMs - e.positionMs).coerceAtLeast(0)
+                }
+                return Remaining(count, ms / 60_000 * 60_000)
+            }
+        }
+    }
+
     private companion object {
         const val TYPE_HEADER = 0
         const val TYPE_EPISODE = 1
+        const val PAYLOAD_REMAINING = "remaining"
     }
 }
 

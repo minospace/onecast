@@ -2,6 +2,6 @@
 <!-- Artwork slot: surface-container on the thumbnail radius (radius-sm). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/app_art_placeholder" />
-    <corners android:radius="@dimen/radius_sm" />
+    <solid android:color="?attr/appSurfaceContainer" />
+    <corners android:radius="?attr/appRadiusSm" />
 </shape>

@@ -34,13 +34,13 @@ class GroupedListDecoration(
     private val groupOf: (position: Int) -> Any?,
 ) : RecyclerView.ItemDecoration() {
 
-    private val radius = context.resources.getDimension(R.dimen.radius_lg)
+    private val radius = DesignTokens.radiusLg(context)
     private val dividerEndInset = context.resources.getDimensionPixelSize(R.dimen.row_padding_horizontal)
     private val groupGap = context.resources.getDimensionPixelSize(R.dimen.gutter)
     private val surface = AmoledTheme.surface(context)
     private val ripple = ColorStateList.valueOf(context.themeColor(android.R.attr.colorControlHighlight))
     private val dividerPaint = Paint().apply {
-        color = ContextCompat.getColor(context, R.color.app_divider)
+        color = DesignTokens.divider(context)
         strokeWidth = context.resources.displayMetrics.density
     }
 
@@ -114,7 +114,7 @@ class GroupedListDecoration(
          */
         fun applySingleRow(view: View) {
             val context = view.context
-            val radius = context.resources.getDimension(R.dimen.radius_lg)
+            val radius = DesignTokens.radiusLg(context)
             view.background = rowBackground(
                 AmoledTheme.surface(context),
                 ColorStateList.valueOf(context.themeColor(android.R.attr.colorControlHighlight)),

@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -23,6 +22,7 @@ import be.miro.onecast.ui.showDestructive
 import be.miro.onecast.ui.showUndo
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
+import be.miro.onecast.ui.DesignTokens
 
 /**
  * The "Up Next" queue — the episodes that autoplay after the current one — as a bottom sheet, so
@@ -57,7 +57,7 @@ class QueueSheet : BottomSheetDialogFragment() {
             dialog?.window?.navigationBarColor = Color.BLACK
         } else {
             dialog?.window?.navigationBarColor =
-                ContextCompat.getColor(requireContext(), R.color.app_surface_raised)
+                DesignTokens.surfaceRaised(requireContext())
         }
 
         adapter = QueueAdapter(onPlay = ::play, onRemove = ::remove)

@@ -18,6 +18,7 @@ import be.miro.onecast.ui.Format
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import be.miro.onecast.ui.DesignTokens
 
 /**
  * The Downloads list: downloads in flight at the top (with progress and a ✕ to abort), finished
@@ -136,7 +137,7 @@ class DownloadsAdapter(
     private fun loadArt(view: ImageView, url: String?) {
         Glide.with(view)
             .load(url)
-            .transform(CenterCrop(), RoundedCorners(view.resources.getDimensionPixelSize(R.dimen.radius_sm)))
+            .transform(CenterCrop(), RoundedCorners(DesignTokens.radiusSm(view.context).toInt()))
             .placeholder(R.drawable.bg_art_placeholder)
             .into(view)
     }

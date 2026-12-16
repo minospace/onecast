@@ -51,6 +51,7 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
 import kotlinx.coroutines.launch
+import be.miro.onecast.ui.DesignTokens
 
 /** Full-screen now-playing UI driven entirely by the shared MediaController. */
 class PlayerActivity : MediaActivity() {
@@ -205,7 +206,7 @@ class PlayerActivity : MediaActivity() {
      * shadow on the exact same shape.
      */
     private fun clipArtToRoundedOutline() {
-        val radius = resources.getDimension(R.dimen.radius_sm)
+        val radius = DesignTokens.radiusSm(this)
         binding.playerArt.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setRoundRect(0, 0, view.width, view.height, radius)

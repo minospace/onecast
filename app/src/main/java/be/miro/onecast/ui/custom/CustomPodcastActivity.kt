@@ -33,7 +33,7 @@ class CustomPodcastActivity : AppCompatActivity() {
     private var pickedArtwork: Uri? = null
 
     private var amoledApplied = false
-    private var expressiveApplied = false
+    private var themeApplied = 0
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -45,7 +45,7 @@ class CustomPodcastActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Must precede inflation — the accent overlay only reaches views inflated after it.
         ExpressiveTheme.apply(this)
-        expressiveApplied = ExpressiveTheme.isActive(this)
+        themeApplied = ExpressiveTheme.signature(this)
         binding = ActivityCustomPodcastBinding.inflate(layoutInflater)
         setContentView(binding.root)
         amoledApplied = AmoledTheme.isActive(this)
@@ -82,7 +82,7 @@ class CustomPodcastActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (AmoledTheme.isActive(this) != amoledApplied ||
-            ExpressiveTheme.isActive(this) != expressiveApplied
+            ExpressiveTheme.signature(this) != themeApplied
         ) {
             recreate()
         }

@@ -116,7 +116,7 @@
     <!-- Filled pill button: the one primary action on a screen. -->
     <style name="Onecast.Button.Filled" parent="Onecast.Button.Tonal">
         <item name="android:background">@drawable/bg_button_filled</item>
-        <item name="android:textColor">@color/app_on_primary</item>
+        <item name="android:textColor">?attr/appOnPrimary</item>
     </style>
 
     <!-- Text button: low emphasis, blue label, 48dp touch target. -->
@@ -149,5 +149,18 @@
         <item name="android:drawableTint">?android:attr/textColorPrimary</item>
         <item name="android:stateListAnimator">@null</item>
         <item name="android:singleLine">true</item>
+    </style>
+
+    <!-- ── Material 3 theme hooks (ThemeOverlay.Onecast.Material3) ── -->
+
+    <!-- SESL's app bar and collapsing header paint the page colour from a fixed resource unless
+         their style gives a background, so the M3 theme gives them the page token. The collapsing
+         toolbar keeps its One UI parent (Light here, the dark one in values-night/). -->
+    <style name="Onecast.Material3.AppBarLayout" parent="Widget.Design.AppBarLayout">
+        <item name="android:background">?attr/appPage</item>
+    </style>
+
+    <style name="Onecast.Material3.CollapsingToolbar" parent="Widget.Design.Light.CollapsingToolbar">
+        <item name="android:background">?attr/appPage</item>
     </style>
 </resources>

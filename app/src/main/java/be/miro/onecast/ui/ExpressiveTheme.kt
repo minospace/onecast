@@ -3,35 +3,66 @@ package be.miro.onecast.ui
 import android.app.Activity
 import android.content.Context
 import android.util.TypedValue
-import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
-import androidx.core.content.ContextCompat
 import be.miro.onecast.R
 import be.miro.onecast.appSettings
 
 /**
- * Optional Material 3 Expressive accent, replacing the design system's blue everywhere the app
- * draws an accent — progress fills, the playing episode/chapter title, icon tints, control tinting
- * and the Settings value summaries. On Android 12+ the colour comes from the wallpaper-derived
- * system tonal palette (the same source the home-screen widget already uses); below that it falls
- * back to the M3 baseline. See `R.color.app_primary_expressive`.
+ * The app's optional looks, layered over the One UI 9 Style base theme at runtime:
  *
- * Only the *accent* moves: the page and group surfaces stay the design system's neutrals, so this
- * composes with [AmoledTheme].
+ *  - **Material 3 theme** (Settings → "Material 3 theme"): the Material 3 design system in place of
+ *    One UI 9 Style — M3 colour roles for the page, cards, text, dividers and accent, and the M3
+ *    corner scale (`ThemeOverlay.Onecast.Material3`). On Android 12+ the colours come from the
+ *    wallpaper. It includes the accent below, so it supersedes it.
+ *  - **Material You colours** (Settings → "Material You colours"): only the *accent* moves to the
+ *    Material 3 Expressive palette; the page and group surfaces stay the design system's neutrals
+ *    (`ThemeOverlay.Onecast.Expressive`).
  *
- * The accent is reachable through `?attr/colorPrimary` (fills) and `?attr/appPrimaryText` (blue
- * text), so a theme overlay is enough. Call [apply] from `Activity.onCreate` *before* `setContentView`; a theme change after
- * inflation would leave the already-inflated views on the old colour.
+ * Both compose with [AmoledTheme]. Everything that varies is reachable through theme attributes
+ * (`?attr/colorPrimary`, `?attr/appPrimaryText`, `?attr/appSurface` … see attrs.xml and
+ * [DesignTokens]), so an overlay is enough. Call [apply] from `Activity.onCreate` *before*
+ * `setContentView`; a theme change after inflation would leave the already-inflated views (and the
+ * window background) on the old colours.
  */
 object ExpressiveTheme {
 
-    /** True when the user opted into Material You colours. */
-    fun isActive(context: Context): Boolean = context.appSettings.expressiveColor
+    /** True when the accent is Material You — on its own, or as part of the Material 3 theme. */
+    fun isActive(context: Context): Boolean =
+        context.appSettings.expressiveColor || isMaterial3(context)
 
-    /** Layer the expressive accent over [activity]'s theme. No-op unless [isActive]. */
+    /** True when the user switched the whole app to the Material 3 theme. */
+    fun isMaterial3(context: Context): Boolean = context.appSettings.material3Theme
+
+    /**
+     * Identifies the look [apply] gives an activity, so a screen in the back stack can tell it has
+     * gone stale (`recreate()` from `onResume` when this differs from what it was created with).
+     */
+    fun signature(context: Context): Int = when {
+        isMaterial3(context) -> 2
+        context.appSettings.expressiveColor -> 1
+        else -> 0
+    }
+
+    /** Layer the chosen look over [activity]'s theme. No-op for the default One UI look. */
     fun apply(activity: Activity) {
-        if (!isActive(activity)) return
-        activity.setTheme(R.style.ThemeOverlay_Onecast_Expressive)
+        if (isMaterial3(activity)) {
+            val theme = activity.theme
+            theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3, true)
+            // The full player keeps its transparent window (it's dragged away to reveal the screen
+            // behind), so only an opaque window takes the page colour.
+            val translucent = TypedValue().let {
+                theme.resolveAttribute(android.R.attr.windowIsTranslucent, it, true) && it.data != 0
+            }
+            if (!translucent) theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3_Window, true)
+            // Pure black in M3 turns the page black as well as the cards (the One UI dark page
+            // already is black).
+            if (AmoledTheme.isActive(activity)) {
+                theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3_PureBlack, true)
+                if (!translucent) theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3_PureBlack_Window, true)
+            }
+        } else if (isActive(activity)) {
+            activity.setTheme(R.style.ThemeOverlay_Onecast_Expressive)
+        }
     }
 
     /**
@@ -40,20 +71,12 @@ object ExpressiveTheme {
      * `?attr/colorPrimary` reference in XML.
      */
     @ColorInt
-    fun accent(context: Context): Int = context.themeColor(androidx.appcompat.R.attr.colorPrimary)
+    fun accent(context: Context): Int = DesignTokens.color(context, androidx.appcompat.R.attr.colorPrimary)
 
     /**
      * The accent for *text* (the design system's primary-text): links, live values, the playing
      * episode. Lighter than [accent] in dark mode, where the fill blue is too dark to read.
      */
     @ColorInt
-    fun accentText(context: Context): Int = context.themeColor(R.attr.appPrimaryText)
-
-    /** Resolve a colour theme attribute against this context's theme. */
-    @ColorInt
-    private fun Context.themeColor(@AttrRes attr: Int): Int {
-        val typed = TypedValue()
-        theme.resolveAttribute(attr, typed, true)
-        return if (typed.resourceId != 0) ContextCompat.getColor(this, typed.resourceId) else typed.data
-    }
+    fun accentText(context: Context): Int = DesignTokens.color(context, R.attr.appPrimaryText)
 }
