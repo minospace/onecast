@@ -6,4 +6,8 @@
     <item name="m3_shape" type="id" />
     <!-- View tag: a button's M3 press motion (ui/Material3Motion). -->
     <item name="m3_motion" type="id" />
+    <!-- View tag: a dialog Material3.styleDialog has already finished. -->
+    <item name="m3_dialog_styled" type="id" />
+    <!-- View tag: the CoverShape an artwork view was given (ui/player/CoverShapes). -->
+    <item name="cover_shape" type="id" />
 </resources>

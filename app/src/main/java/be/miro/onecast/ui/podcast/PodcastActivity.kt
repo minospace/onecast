@@ -1,5 +1,8 @@
 package be.miro.onecast.ui.podcast
 
+import androidx.core.view.MenuCompat
+import be.miro.onecast.ui.Material3
+import be.miro.onecast.ui.DialogBuilder
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -46,7 +49,6 @@ class PodcastActivity : MediaActivity() {
 
     /** True for a podcast the user built themselves — no feed to refresh, files they can manage. */
     private var isLocal = false
-    private var reverseQueue: Boolean? = null
 
     /**
      * Pick audio files to add to a user-created podcast. Multiple at a time, kept in pick order.
@@ -125,10 +127,6 @@ class PodcastActivity : MediaActivity() {
                         p?.let { binding.toolbarLayout.setTitle(it.title) }
                         // A local podcast has a different menu and no pull-to-refresh; both only
                         // need rebuilding when that actually changes, not on every row update.
-                        if (p?.reverseQueue != reverseQueue) {
-                            reverseQueue = p?.reverseQueue
-                            invalidateOptionsMenu()
-                        }
                         if (p != null && p.isLocal != isLocal) {
                             isLocal = p.isLocal
                             binding.swipeRefresh.isEnabled = !isLocal
@@ -281,7 +279,7 @@ class PodcastActivity : MediaActivity() {
      * a video-sized download at all.
      */
     private fun startDownload(episode: Episode) {
-        val builder = AlertDialog.Builder(this)
+        val builder = DialogBuilder(this)
         when {
             // Buttons rather than a list: a dialog shows either its message or a list of items,
             // never both, and the size warning is the whole point of asking.
@@ -355,15 +353,18 @@ class PodcastActivity : MediaActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.podcast, menu)
+        // Material 3 menus set destructive actions apart with a divider.
+        if (Material3.isActive(this)) MenuCompat.setGroupDividerEnabled(menu, true)
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         menu.findItem(R.id.action_hide_played)?.isChecked = hidePlayed
-        menu.findItem(R.id.action_reverse_queue)?.isChecked = podcast?.reverseQueue == true
         // A user-created podcast has files to add and no feed behind it, so it swaps refresh and
         // unsubscribe for the actions that apply to something they own.
-        menu.findItem(R.id.action_refresh)?.isVisible = !isLocal
+        // Under the Material 3 theme a menu holds at most 7 items, so Refresh (also a pull-down on
+        // the list) leaves it.
+        menu.findItem(R.id.action_refresh)?.isVisible = !isLocal && !Material3.isActive(this)
         menu.findItem(R.id.action_unsubscribe)?.isVisible = !isLocal
         menu.findItem(R.id.action_add_episodes)?.isVisible = isLocal
         menu.findItem(R.id.action_edit_podcast)?.isVisible = isLocal
@@ -393,13 +394,8 @@ class PodcastActivity : MediaActivity() {
             settings.hidePlayedEpisodes = !hidePlayed
             true
         }
-        R.id.action_reverse_queue -> {
-            // Persisting flips the podcast row, whose Flow updates the checkbox.
-            val reverse = podcast?.reverseQueue != true
-            lifecycleScope.launch {
-                repository.setReverseQueue(podcastId, reverse)
-                toast(getString(if (reverse) R.string.reverse_queue_on else R.string.reverse_queue_off))
-            }
+        R.id.action_podcast_settings -> {
+            PodcastSettingsSheet.show(this, podcastId)
             true
         }
         R.id.action_mark_all_played -> {
@@ -432,7 +428,7 @@ class PodcastActivity : MediaActivity() {
     private fun confirmMarkAll(played: Boolean) {
         if (episodes.isEmpty()) return
         val count = episodes.size
-        val builder = AlertDialog.Builder(this)
+        val builder = DialogBuilder(this)
             .setTitle(
                 resources.getQuantityString(
                     if (played) R.plurals.mark_all_played_title else R.plurals.mark_all_unplayed_title,
@@ -458,7 +454,7 @@ class PodcastActivity : MediaActivity() {
     private fun podcastName(): String = podcast?.title ?: getString(R.string.this_podcast)
 
     private fun confirmUnsubscribe() {
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(getString(R.string.unsubscribe_title, podcastName()))
             .setMessage(R.string.unsubscribe_message)
             .setPositiveButton(R.string.action_unsubscribe) { _, _ ->
@@ -473,7 +469,7 @@ class PodcastActivity : MediaActivity() {
     }
 
     private fun confirmRemoveEpisode(episode: Episode) {
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(getString(R.string.custom_episode_remove_title, episode.title))
             .setMessage(R.string.custom_episode_remove_message)
             .setPositiveButton(R.string.remove) { _, _ ->
@@ -489,7 +485,7 @@ class PodcastActivity : MediaActivity() {
     }
 
     private fun confirmDeleteLocalPodcast() {
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(getString(R.string.custom_delete_podcast_title, podcastName()))
             .setMessage(R.string.custom_delete_podcast_message)
             .setPositiveButton(R.string.delete) { _, _ ->

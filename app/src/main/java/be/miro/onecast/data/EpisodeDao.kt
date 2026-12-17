@@ -110,6 +110,17 @@ interface EpisodeDao {
     suspend fun backfillVideo(podcastId: Long, guid: String, videoUrl: String?)
 
     /**
+     * Keeps the transcript link current: backfilled onto rows from before transcript support, and
+     * followed when the feed moves or re-types it (transcripts are often added after publishing).
+     */
+    @Query(
+        "UPDATE episodes SET transcriptUrl = :url, transcriptType = :type " +
+            "WHERE podcastId = :podcastId AND guid = :guid " +
+            "AND (transcriptUrl IS NULL OR transcriptUrl != :url OR transcriptType IS NOT :type)",
+    )
+    suspend fun updateTranscript(podcastId: Long, guid: String, url: String, type: String?)
+
+    /**
      * Follows a feed that moved its enclosures (a host migration keeps the guids but changes every
      * URL; signed CDN links expire), so older episodes don't stay pinned to dead links.
      */
@@ -144,6 +155,7 @@ interface EpisodeDao {
                 refreshVideoUrl(podcastId, e.guid, e.videoUrl)
             }
             if (e.audioUrl.isNotBlank()) refreshAudioUrl(podcastId, e.guid, e.audioUrl)
+            if (e.transcriptUrl != null) updateTranscript(podcastId, e.guid, e.transcriptUrl, e.transcriptType)
         }
     }
 

@@ -20,7 +20,7 @@ android {
         applicationId = "be.miro.onecast"
         minSdk = 23
         targetSdk = 34
-        versionCode = 50
+        versionCode = 51
         versionName = "2.12.0"
         vectorDrawables.useSupportLibrary = true
     }

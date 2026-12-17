@@ -2,6 +2,9 @@ package be.miro.onecast.ui
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.Dialog
+import android.util.TypedValue
+import androidx.appcompat.app.AlertDialog
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -56,14 +59,14 @@ object Material3 {
     }
 
     /**
-     * The player's play/pause shape morph: a rounded square while paused, a pill while playing — the
-     * M3 Expressive way of saying which state a toggle is in by its shape as well as its icon. The
-     * press squish ([Material3Motion]) works from whichever of the two it's resting in.
+     * The player's play/pause shape morph: a pill while paused, a rounded square while playing — the
+     * M3 Expressive toggle, whose "selected" state is the square one, saying the state by its shape
+     * as well as its icon and label. The press squish ([Material3Motion]) works from either.
      */
     fun morphPlayButton(button: View, playing: Boolean, animate: Boolean) {
         if (!isActive(button.context)) return
         val motion = Material3Motion.attach(button)?.shape ?: return
-        motion.setRest(if (playing) null else dp(button.context, 24f), animate)
+        motion.setRest(if (playing) dp(button.context, 28f) else null, animate)
     }
 
     /**
@@ -104,6 +107,70 @@ object Material3 {
         title.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         title.setPaddingRelative(inset, title.paddingTop, inset, title.paddingBottom)
         (title.parent as? LinearLayout)?.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    }
+
+    /**
+     * Finish a Material 3 dialog. The theme already gives every AlertDialog the M3 layout, container
+     * and motion (ThemeOverlay.Onecast.Material3.Dialog); this undoes what SESL's AlertController
+     * then forces in code: it pins the window to the bottom of the screen, sets One UI text sizes
+     * and paddings, and shows a divider between the buttons. Needs the dialog's views, so call it
+     * once the dialog is created ([DialogBuilder] does, and OnecastApp does for dialog fragments).
+     */
+    fun styleDialog(dialog: Dialog) {
+        if (dialog !is AlertDialog || !isActive(dialog.context)) return
+        val root = dialog.findViewById<View>(androidx.appcompat.R.id.parentPanel) ?: return
+        if (root.tag != "m3_dialog" || root.getTag(R.id.m3_dialog_styled) != null) return
+        root.setTag(R.id.m3_dialog_styled, true)
+        val context = dialog.context
+        fun px(v: Float) = dp(context, v).toInt()
+
+        dialog.window?.let { window ->
+            window.setGravity(Gravity.CENTER)
+            // 280-560dp wide, at least 24dp in from the screen edges.
+            val screen = context.resources.displayMetrics.widthPixels
+            val width = (screen - px(48f)).coerceIn(px(280f), px(560f)).coerceAtMost(screen)
+            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        // SESL re-runs its own padding setup after the dialog's first layout (and on rotation), from
+        // a posted runnable; re-apply ours after it each time. Setting equal values is a no-op.
+        val paddings = Runnable { applyDialogSpacing(dialog) }
+        paddings.run()
+        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post(paddings) }
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        for (id in intArrayOf(androidx.appcompat.R.id.sem_divider1, androidx.appcompat.R.id.sem_divider2)) {
+            dialog.findViewById<View>(id)?.visibility = View.GONE
+        }
+        for (which in intArrayOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
+            dialog.getButton(which)?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        }
+    }
+
+    /** The M3 dialog's spacing: 24dp padding, 16dp under the title, 24dp around the buttons. */
+    private fun applyDialogSpacing(dialog: AlertDialog) {
+        val context = dialog.context
+        fun px(v: Float) = dp(context, v).toInt()
+        dialog.findViewById<View>(androidx.appcompat.R.id.parentPanel)?.setPadding(0, px(24f), 0, 0)
+        dialog.findViewById<View>(androidx.appcompat.R.id.title_template)
+            ?.setPaddingRelative(px(24f), 0, px(24f), px(16f))
+        dialog.findViewById<View>(androidx.appcompat.R.id.scrollView)?.setPaddingRelative(px(24f), 0, px(24f), 0)
+        dialog.findViewById<View>(android.R.id.message)?.let { message ->
+            val lp = message.layoutParams as? ViewGroup.MarginLayoutParams ?: return@let
+            if (lp.marginStart != 0 || lp.marginEnd != 0 || lp.topMargin != 0 || lp.bottomMargin != 0) {
+                lp.setMargins(0, 0, 0, 0)
+                lp.marginStart = 0
+                lp.marginEnd = 0
+                message.layoutParams = lp
+            }
+        }
+        // 24dp from the content to the visible (40dp) buttons and from them to the bottom edge;
+        // the 48dp touch targets take 4dp of each.
+        dialog.findViewById<View>(androidx.appcompat.R.id.buttonBarLayout)
+            ?.setPaddingRelative(px(12f), px(20f), px(12f), px(20f))
     }
 
     private fun dp(context: Context, value: Float) = value * context.resources.displayMetrics.density
@@ -190,44 +257,6 @@ object Material3 {
             paint.alpha = alpha
             invalidateSelf()
         }
-        override fun setColorFilter(colorFilter: ColorFilter?) = Unit
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-    }
-
-    /**
-     * A circular progress ring, drawn around the mini-player's round artwork under the M3 theme.
-     * Progress is the drawable's level (0–10000), starting at 12 o'clock.
-     */
-    class ProgressRingDrawable(context: Context, @ColorInt track: Int, @ColorInt progress: Int) : Drawable() {
-        private val stroke = dp(context, 3f)
-        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            color = track
-        }
-        private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            color = progress
-        }
-        private val oval = RectF()
-
-        override fun onLevelChange(level: Int): Boolean {
-            invalidateSelf()
-            return true
-        }
-
-        override fun draw(canvas: Canvas) {
-            oval.set(bounds)
-            oval.inset(stroke / 2, stroke / 2)
-            canvas.drawOval(oval, trackPaint)
-            val sweep = 360f * level / 10000f
-            if (sweep > 0f) canvas.drawArc(oval, -90f, sweep, false, progressPaint)
-        }
-
-        override fun setAlpha(alpha: Int) = Unit
         override fun setColorFilter(colorFilter: ColorFilter?) = Unit
         @Deprecated("Deprecated in Java")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT

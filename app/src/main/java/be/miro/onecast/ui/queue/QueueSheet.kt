@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.queue
 
+import be.miro.onecast.ui.DialogBuilder
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -117,7 +118,7 @@ class QueueSheet : BottomSheetDialogFragment() {
 
     private fun confirmClear() {
         val activity = host
-        AlertDialog.Builder(activity)
+        DialogBuilder(activity)
             .setTitle(R.string.queue_clear_title)
             .setMessage(R.string.queue_clear_message)
             .setPositiveButton(R.string.queue_clear_short) { _, _ ->

@@ -167,13 +167,28 @@
         <item name="android:tint">?android:attr/textColorPrimary</item>
     </style>
 
-    <style name="Onecast.Player.Play" parent="Onecast.Player.Skip">
+    <!-- The play button is a container (icon + label) so the M3 theme can add its "Play" label;
+         in One UI it's the 72dp circle with just the icon. -->
+    <style name="Onecast.Player.Play">
         <item name="android:layout_width">72dp</item>
         <item name="android:layout_height">72dp</item>
         <item name="android:layout_marginStart">28dp</item>
         <item name="android:layout_marginEnd">28dp</item>
-        <item name="android:padding">20dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_round_gray</item>
+    </style>
+
+    <style name="Onecast.Player.PlayIcon">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_height">32dp</item>
         <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="Onecast.Player.PlayLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:visibility">gone</item>
     </style>
 
     <style name="Onecast.MiniPlayer.Play">
@@ -290,24 +305,44 @@
     </style>
 
     <!-- Connected button group: skip | play | skip, all 72dp tall. -->
+    <!-- The player's connected button group: tall pill skips either side of a wide play pill that
+         takes the rest of the row. -->
     <style name="Onecast.Material3.Player.Skip">
-        <item name="android:layout_width">72dp</item>
-        <item name="android:layout_height">72dp</item>
-        <item name="android:padding">24dp</item>
-        <item name="android:scaleType">fitCenter</item>
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">76dp</item>
+        <!-- Drawn at its own 24dp, centred: the group motion resizes the button, not the icon. -->
+        <item name="android:padding">0dp</item>
+        <item name="android:scaleType">center</item>
         <item name="android:background">@drawable/m3_player_skip</item>
         <item name="android:tint">@color/m3_on_secondary_container</item>
     </style>
 
     <style name="Onecast.Material3.Player.Play">
-        <item name="android:layout_width">112dp</item>
-        <item name="android:layout_height">72dp</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">76dp</item>
         <item name="android:layout_marginStart">8dp</item>
         <item name="android:layout_marginEnd">8dp</item>
-        <item name="android:padding">22dp</item>
-        <item name="android:scaleType">fitCenter</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:gravity">center</item>
         <item name="android:background">@drawable/m3_player_play</item>
+    </style>
+
+    <style name="Onecast.Material3.Player.PlayIcon">
+        <item name="android:layout_width">30dp</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:scaleType">fitCenter</item>
         <item name="android:tint">?attr/appOnPrimary</item>
+    </style>
+
+    <style name="Onecast.Material3.Player.PlayLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:textSize">24sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/appOnPrimary</item>
     </style>
 
     <style name="Onecast.Material3.MiniPlayer.Play">
@@ -379,5 +414,98 @@
          colour, so it needs the same hook. -->
     <style name="Onecast.Material3.Toolbar" parent="Widget.AppCompat.Light.Toolbar">
         <item name="background">?attr/appPage</item>
+        <item name="popupTheme">@style/ThemeOverlay.Onecast.Material3.Popup</item>
     </style>
+
+    <!-- Only sets the day/night parent of ThemeOverlay.Onecast.Material3.Dialog (values-night has
+         the dark one), so the dialog's own items live in one place. -->
+    <style name="Base.Onecast.Material3.Dialog" parent="ThemeOverlay.AppCompat.Light.Dialog.Alert" />
+
+    <!-- Dialogs (alertDialogTheme in the Material 3 overlay). The parent differs by day/night: see
+         Base.Onecast.Material3.Dialog. -->
+    <style name="ThemeOverlay.Onecast.Material3.Dialog" parent="Base.Onecast.Material3.Dialog">
+        <item name="android:windowBackground">@drawable/m3_dialog_background</item>
+        <item name="android:windowElevation">6dp</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Onecast.Material3.Dialog</item>
+        <item name="alertDialogStyle">@style/Onecast.Material3.AlertDialog</item>
+        <item name="android:windowMinWidthMajor">280dp</item>
+        <item name="android:windowMinWidthMinor">280dp</item>
+        <item name="windowMinWidthMajor">280dp</item>
+        <item name="windowMinWidthMinor">280dp</item>
+    </style>
+
+    <style name="Onecast.Material3.AlertDialog" parent="AlertDialog.AppCompat">
+        <item name="android:layout">@layout/m3_alert_dialog</item>
+    </style>
+
+    <style name="Animation.Onecast.Material3.Dialog" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/m3_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/m3_dialog_exit</item>
+    </style>
+
+    <!-- headline-small (24/32), on-surface. -->
+    <style name="Onecast.Material3.DialogTitle">
+        <item name="android:textSize">24sp</item>
+        <item name="android:lineHeight" tools:targetApi="p">32sp</item>
+        <item name="android:textColor">@color/m3_on_surface</item>
+        <item name="android:textAlignment">viewStart</item>
+    </style>
+
+    <!-- body-medium (14/20), on-surface-variant. -->
+    <style name="Onecast.Material3.DialogMessage">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineHeight" tools:targetApi="p">20sp</item>
+        <item name="android:textColor">@color/m3_on_surface_variant</item>
+        <item name="android:textAlignment">viewStart</item>
+    </style>
+
+    <!-- Dialog actions: M3 text buttons, label-large in the accent, 40dp pill inside 48dp. -->
+    <style name="Onecast.Material3.DialogButton" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:background">@drawable/m3_button_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">?attr/appPrimaryText</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Menus: the toolbar's overflow (via the M3 toolbar's popupTheme) and PopupMenus. -->
+    <style name="ThemeOverlay.Onecast.Material3.Popup" parent="">
+        <item name="popupMenuStyle">@style/Onecast.Material3.PopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/Onecast.Material3.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/Onecast.Material3.MenuItemText</item>
+        <item name="dropDownListViewStyle">@style/Onecast.Material3.MenuList</item>
+        <item name="android:listChoiceIndicatorMultiple">@drawable/m3_menu_check</item>
+        <item name="android:listChoiceIndicatorSingle">@drawable/m3_menu_check</item>
+    </style>
+
+    <!-- surface-container, corner-extra-small, elevation level 2, unrolling from the top. -->
+    <style name="Onecast.Material3.PopupMenu" parent="Widget.AppCompat.Light.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/m3_menu_background</item>
+        <item name="android:popupElevation">3dp</item>
+        <item name="android:popupAnimationStyle">@style/Animation.Onecast.Material3.Menu</item>
+    </style>
+
+    <style name="Animation.Onecast.Material3.Menu" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/m3_menu_enter</item>
+        <item name="android:windowExitAnimation">@anim/m3_menu_exit</item>
+    </style>
+
+    <!-- body-large (16/24), on-surface. -->
+    <style name="Onecast.Material3.MenuItemText">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/m3_on_surface</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="Onecast.Material3.MenuList" parent="Widget.AppCompat.ListView.DropDown">
+        <item name="android:layoutAnimation">@anim/m3_menu_items</item>
+    </style>
+
 </resources>

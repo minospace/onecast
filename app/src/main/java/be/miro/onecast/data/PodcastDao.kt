@@ -52,6 +52,13 @@ interface PodcastDao {
     @Query("UPDATE podcasts SET reverseQueue = :reverse WHERE id = :id")
     suspend fun setReverseQueue(id: Long, reverse: Boolean)
 
+    /** The per-podcast playback settings (see [Podcast.playbackSpeed] and the skip fields). */
+    @Query(
+        "UPDATE podcasts SET playbackSpeed = :speed, skipIntroSeconds = :introSeconds, " +
+            "skipOutroSeconds = :outroSeconds WHERE id = :id",
+    )
+    suspend fun setPlaybackSettings(id: Long, speed: Float, introSeconds: Int, outroSeconds: Int)
+
     @Query("DELETE FROM podcasts WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

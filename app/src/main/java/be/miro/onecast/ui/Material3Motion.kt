@@ -11,6 +11,7 @@ import android.graphics.drawable.LayerDrawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.PathInterpolator
+import android.widget.LinearLayout
 import android.widget.TextView
 import be.miro.onecast.R
 
@@ -139,13 +140,24 @@ internal object Material3Motion {
         private var animator: ValueAnimator? = null
         private var rest: IntArray? = null
         private val declared = IntArray(members.size)
+        private val weights = FloatArray(members.size)
 
         fun press(view: View) {
             val index = members.indexOf(view)
             if (index < 0 || members.size < 2) return
             val base = rest ?: IntArray(members.size) { members[it].width }.also { widths ->
                 if (widths.any { it == 0 }) return
-                members.forEachIndexed { i, m -> declared[i] = m.layoutParams.width }
+                members.forEachIndexed { i, m ->
+                    declared[i] = m.layoutParams.width
+                    // A weighted member (the player's play pill) is pinned to its measured width
+                    // for the motion, or it would soak up whatever its neighbours give up.
+                    (m.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                        weights[i] = lp.weight
+                        lp.weight = 0f
+                        lp.width = widths[i]
+                        m.layoutParams = lp
+                    }
+                }
                 rest = widths
             }
             val density = view.resources.displayMetrics.density
@@ -177,7 +189,10 @@ internal object Material3Motion {
                 // Back to the layout's own widths, so a label that changes later (the speed button)
                 // can still size itself.
                 members.forEachIndexed { i, m ->
-                    m.layoutParams = m.layoutParams.apply { width = declared[i] }
+                    m.layoutParams = m.layoutParams.apply {
+                        width = declared[i]
+                        (this as? LinearLayout.LayoutParams)?.weight = weights[i]
+                    }
                 }
                 rest = null
             }

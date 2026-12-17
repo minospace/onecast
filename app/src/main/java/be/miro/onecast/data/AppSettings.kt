@@ -72,6 +72,17 @@ class AppSettings(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_MATERIAL3_THEME, false)
 
     /**
+     * The shape of the now-playing cover in the full player and the mini-player: a
+     * [be.miro.onecast.ui.player.CoverShape] key, or "default" for the theme's own shape.
+     */
+    val coverShape: String
+        get() = prefs.getString(KEY_COVER_SHAPE, null) ?: "default"
+
+    /** Draw playback progress (player seek bar, mini-player) as the wavy M3 Expressive indicator. */
+    val wavyProgress: Boolean
+        get() = prefs.getBoolean(KEY_WAVY_PROGRESS, false)
+
+    /**
      * The playback speeds the player cycles through, sorted ascending. The user picks which ones
      * to include in Settings; an empty selection falls back to normal speed so the chip never dies.
      */
@@ -83,6 +94,26 @@ class AppSettings(private val prefs: SharedPreferences) {
                 ?: DEFAULT_PLAYBACK_SPEEDS
             return stored.sorted()
         }
+
+    /**
+     * The app-wide playback speed: what an episode starts at unless its podcast has its own speed.
+     * Follows the speed chip whenever the user changes it on such an episode.
+     */
+    var playbackSpeed: Float
+        get() = prefs.getFloat(KEY_PLAYBACK_SPEED, 1.0f).takeIf { it in 0.25f..4f } ?: 1.0f
+        set(value) = prefs.edit().putFloat(KEY_PLAYBACK_SPEED, value).apply()
+
+    /** Trim silent stretches out of playback (ExoPlayer's silence skipping). */
+    val skipSilence: Boolean
+        get() = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+
+    /** Raise the loudness of quiet episodes (a `LoudnessEnhancer` on the player's audio session). */
+    val volumeBoost: Boolean
+        get() = prefs.getBoolean(KEY_VOLUME_BOOST, false)
+
+    /** Shaking the phone while the sleep timer runs starts it over (and cancels a fade in progress). */
+    val sleepTimerShake: Boolean
+        get() = prefs.getBoolean(KEY_SLEEP_SHAKE, true)
 
     /** Look for a new Onecast release on GitHub once a day when the app opens. */
     val checkUpdatesAutomatically: Boolean
@@ -114,8 +145,14 @@ class AppSettings(private val prefs: SharedPreferences) {
         const val KEY_EXPRESSIVE_COLOR = "expressive_color"
         const val KEY_MATERIAL3_THEME = "material3_theme"
         const val KEY_PLAYBACK_SPEEDS = "playback_speeds"
+        const val KEY_COVER_SHAPE = "cover_shape"
+        const val KEY_WAVY_PROGRESS = "wavy_progress"
         const val KEY_CHECK_UPDATES = "check_updates"
         const val KEY_BETA_UPDATES = "beta_updates"
+        const val KEY_PLAYBACK_SPEED = "playback_speed"
+        const val KEY_SKIP_SILENCE = "skip_silence"
+        const val KEY_VOLUME_BOOST = "volume_boost"
+        const val KEY_SLEEP_SHAKE = "sleep_timer_shake"
 
         const val DEFAULT_REWIND_SECONDS = 15
         const val DEFAULT_FORWARD_SECONDS = 30

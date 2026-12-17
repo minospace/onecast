@@ -36,6 +36,28 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/settings_section_playback">
+
+        <SwitchPreferenceCompat
+            app:key="skip_silence"
+            app:title="@string/settings_skip_silence_title"
+            app:summary="@string/settings_skip_silence_summary"
+            app:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            app:key="volume_boost"
+            app:title="@string/settings_volume_boost_title"
+            app:summary="@string/settings_volume_boost_summary"
+            app:defaultValue="false" />
+
+        <SwitchPreferenceCompat
+            app:key="sleep_timer_shake"
+            app:title="@string/settings_sleep_shake_title"
+            app:summary="@string/settings_sleep_shake_summary"
+            app:defaultValue="true" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/settings_section_video">
 
         <SwitchPreferenceCompat
@@ -70,6 +92,21 @@
             app:summary="@string/settings_expressive_summary"
             app:defaultValue="false" />
 
+        <be.miro.onecast.ui.AccentListPreference
+            app:key="cover_shape"
+            app:title="@string/settings_cover_shape_title"
+            app:dialogTitle="@string/settings_cover_shape_title"
+            app:entries="@array/cover_shape_entries"
+            app:entryValues="@array/cover_shape_values"
+            app:defaultValue="default"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:key="wavy_progress"
+            app:title="@string/settings_wavy_progress_title"
+            app:summary="@string/settings_wavy_progress_summary"
+            app:defaultValue="false" />
+
         <SwitchPreferenceCompat
             app:key="amoled_black"
             app:title="@string/settings_amoled_title"
@@ -89,6 +126,16 @@
             app:key="backup_import"
             app:title="@string/settings_backup_import_title"
             app:summary="@string/settings_backup_import_summary" />
+
+        <Preference
+            app:key="opml_export"
+            app:title="@string/settings_opml_export_title"
+            app:summary="@string/settings_opml_export_summary" />
+
+        <Preference
+            app:key="opml_import"
+            app:title="@string/settings_opml_import_title"
+            app:summary="@string/settings_opml_import_summary" />
 
     </PreferenceCategory>
 

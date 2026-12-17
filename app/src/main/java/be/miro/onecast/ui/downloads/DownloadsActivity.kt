@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.downloads
 
+import be.miro.onecast.ui.DialogBuilder
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -121,7 +122,7 @@ class DownloadsActivity : MediaActivity() {
             confirmRemoveLocalEpisode(item)
             return
         }
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(R.string.downloads_delete_title)
             .setMessage(getString(R.string.downloads_delete_message, item.episode.title))
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -135,7 +136,7 @@ class DownloadsActivity : MediaActivity() {
     }
 
     private fun confirmRemoveLocalEpisode(item: EpisodeWithPodcast) {
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(getString(R.string.custom_episode_remove_title, item.episode.title))
             .setMessage(R.string.custom_episode_remove_message)
             .setPositiveButton(R.string.remove) { _, _ ->
@@ -184,7 +185,7 @@ class DownloadsActivity : MediaActivity() {
         val eligible = finished.filterNot { it.podcastIsLocal }
         val count = eligible.size
         val bytes = eligible.sumOf { it.episode.downloadSizeBytes }
-        AlertDialog.Builder(this)
+        DialogBuilder(this)
             .setTitle(resources.getQuantityString(R.plurals.downloads_delete_all_title, count, count))
             .setMessage(getString(R.string.downloads_delete_all_message, Format.fileSize(bytes)))
             .setPositiveButton(R.string.delete) { _, _ ->

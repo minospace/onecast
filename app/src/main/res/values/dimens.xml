@@ -14,6 +14,8 @@
     <!-- How tall a list inside a bottom sheet may grow before it starts scrolling, so a long
          Up Next queue caps out instead of pushing the sheet to full screen. -->
     <dimen name="sheet_list_max_height">420dp</dimen>
+    <!-- A transcript is read, not picked from: it gets more of the screen than a list sheet. -->
+    <dimen name="sheet_transcript_max_height">560dp</dimen>
 
     <!-- Home-screen widget corner radii: the design system's widget radius (radius-md), with the
          artwork on the thumbnail radius inside it. -->

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 theme: the player's skip buttons, secondary-container circles beside the play button. -->
+<!-- Material 3 theme: the player's skip buttons, tall secondary-container pills either side of
+     the play button. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:attr/colorControlHighlight">
     <item android:id="@id/m3_shape">
         <shape android:shape="rectangle">
-            <corners android:radius="36dp" />
+            <corners android:radius="999dp" />
             <solid android:color="@color/m3_secondary_container" />
         </shape>
     </item>

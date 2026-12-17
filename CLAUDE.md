@@ -158,6 +158,22 @@ app/src/main/java/be/miro/onecast/
   `"preferencecategory"` subheader backgrounds); the Up Next sheet tints its background black.
   Floating surfaces (the mini-player) keep their lift. Activities call `recreate()` from `onResume`
   when the active state changed. Only applies while the system is in dark mode.
+- **Now-playing cover shape and wavy progress** (Settings → Appearance; both themes, off by
+  default). The cover shapes (`ui/player/CoverShape`: circle, squircle, cookie 9/12, flower, clover —
+  the design system's ShapedImage set, approximations of the M3 Expressive shapes) apply to the full
+  player's artwork, the mini-player's and the artwork flying between them (`ArtFlight`), through
+  `CoverShapes.apply(view, shape, radius)`: circle and rounded square clip by the outline; the
+  lobed shapes draw into a hardware layer and a `ShapeMask` foreground clears outside the shape
+  (an outline only clips to a path from API 33). **Never give a view a concave outline path for
+  its shadow** — casting it stalled the render thread for seconds while the artwork resized in the
+  shared-element transition (an ANR on the emulator); lobed shapes cast from their largest inscribed
+  circle, the squircle from its own (convex) path. Glide loads the art square (`CenterCrop`) —
+  the view does the shaping. The M3 mini-player's ring is `OutlineProgressDrawable`, following
+  the cover's shape. Wavy progress (`ui/player/WavyProgress`) swaps the player seek bar's track
+  and the mini-player's bar/ring for `LinearWavyDrawable` / `OutlineProgressDrawable`, as the bar's
+  `android:id/progress` layer (`asProgressLayer`) so the bar sets their level; the wave travels
+  while `playWhenReady` and eases flat when paused (`setPlaying`). Both screens re-check the two
+  settings on resume/refresh, so no `recreate()` is needed.
 - **Material 3 Expressive accent** (Settings → "Material You colours", off by default): swaps the
   One UI blue accent for the wallpaper-derived M3 palette (`@android:color/system_accent1_*` on API
   31+, M3 baseline below). *Accent only* — the page and surfaces stay the design system's neutrals,
@@ -194,21 +210,25 @@ app/src/main/java/be/miro/onecast/
     controls through **component style attributes** — `style="?attr/onecastButtonFilledStyle"`,
     `…TonalStyle`, `…TextStyle`, `onecastChipStyle`, `onecastTextFieldStyle`,
     `onecastSearchBarStyle`, `onecastLinearProgressStyle`, `onecastSliderStyle`,
-    `onecastPlayerPlayStyle` / `…SkipStyle`, `onecastMiniPlayStyle` / `…SkipStyle` (`attrs.xml`).
+    `onecastPlayerPlayStyle` / `…PlayIconStyle` / `…PlayLabelStyle` / `…SkipStyle`,
+    `onecastMiniPlayStyle` / `…SkipStyle` (`attrs.xml`).
     `AppTheme` maps them to the One UI styles (`Onecast.Button.*`, `Onecast.Player.*`…), the overlay
     to `Onecast.Material3.*`: 40dp pill buttons with label-large text, 40dp filled pill chips,
-    a 56dp search bar, outlined text fields, a connected skip | play | skip button group, the M3
+    a 56dp search bar, outlined text fields, a connected button group in the player (76dp-tall
+    pill skips either side of a wide "▶ Play" pill that takes the rest of the row; the play button is
+    a `LinearLayout` of icon + label so One UI can hide the label and stay a circle), the M3
     switch (`switchStyle`). **New buttons/chips use the `?attr/onecast…Style` form, never
     `@style/Onecast.Button…` directly**, or they stay One UI. Styles carry layout sizes too, so a
     view using one shouldn't set its own width/height/margins/background.
   - What a style can't do lives in `ui/Material3` (every call a no-op unless the theme is on): the
     M3 Expressive slider (`styleSlider` — custom track/handle drawables on SESL's `SeekBar`, handle
-    never auto-hides), the play button's square ↔ pill morph (`morphPlayButton`), the start-aligned
+    never auto-hides), the play button's pill ↔ square morph (`morphPlayButton`: pill while paused, rounded square
+    while playing — the M3 toggle's selected shape), the start-aligned
     large app-bar title (`styleAppBar`) and the **press motion** (`decorate`, plus `buttonGroup` for
     connected groups). `styleAppBar` and `decorate` run from `onStart` for every activity
     (`OnecastApp`). Home swaps the toolbar "+" for a 64dp pill extended FAB (`add_fab`, lifted above
     the mini-player; `MiniPlayerView.extraSpace` keeps the grid clear). The mini-player becomes a
-    primary-container pill with round artwork ringed by the progress (`ProgressRingDrawable`).
+    primary-container pill with round artwork ringed by the progress (`OutlineProgressDrawable`).
   - **Press motion** (`ui/Material3Motion`): any button whose background has an `@id/m3_shape`
     `GradientDrawable` layer (inside a ripple, optionally an inset) squishes its corners while
     pressed and springs back; give new M3 button drawables that layer id. In a button group
@@ -227,7 +247,22 @@ app/src/main/java/be/miro/onecast/
     window background lives in a separate `…Material3.Window` overlay so the translucent full player
     keeps its transparent window.
   - With pure-black mode on (dark), `…Material3.PureBlack` makes the page black too.
-  - Not themed: the typeface (stays the device font); SESL dialogs, popup menus and snackbars keep their One UI shapes (their colours and switches follow).
+  - **Dialogs**: build every dialog with `DialogBuilder` (`ui/Feedback.kt`), never
+    `AlertDialog.Builder`. The overlay's `alertDialogTheme` (`ThemeOverlay.Onecast.Material3.Dialog`,
+    with a `values-night` parent twin since SESL's dialog themes aren't DayNight) gives every
+    AlertDialog `layout/m3_alert_dialog` (keeps SESL's view ids), the 28dp `surface-container-high`
+    container, a 32% scrim and the slide-in/out motion. SESL's `AlertController` then forces its own
+    look in code — bottom gravity, One UI paddings and text sizes, button dividers, and it re-applies
+    the paddings after the first layout — so `Material3.styleDialog` undoes that (centred, 280–560dp
+    wide, re-applied after each layout). `DialogBuilder.create()` calls it; dialog fragments
+    (Settings' list pickers) get it from the `FragmentLifecycleCallbacks` `OnecastApp` registers.
+  - **Menus**: the M3 toolbar's `popupTheme` (`ThemeOverlay.Onecast.Material3.Popup`) and the
+    overlay's `popupMenuStyle` (for `PopupMenu`) give a 4dp `surface-container` menu that unrolls
+    from the top with items fading in one after another, 16sp items, and a check (not a radio) for
+    checkable items. Destructive items sit last in their own `<group>` with a divider
+    (`MenuCompat.setGroupDividerEnabled`, M3 only; SESL draws that divider dotted). The podcast menu
+    drops Refresh under M3 to stay within 7 items (pull-to-refresh does the same).
+  - Not themed: the typeface (stays the device font); snackbars keep their One UI shape (colours follow).
   - Back-stack screens compare `ExpressiveTheme.signature()` in `onResume` and `recreate()` on change.
 - **Bottom sheets** (`ui/queue/QueueSheet`, the Up Next queue): the SESL Material fork ships
   `BottomSheetDialogFragment`, so use it — there's no One UI sheet in oneui-design. Two things to
@@ -270,6 +305,21 @@ app/src/main/java/be/miro/onecast/
   throws `ReceiverCallNotAllowedException` if given the receiver's own context. Always pass
   `context.applicationContext` when connecting a `MediaController` from a receiver (see
   `OnecastWidgetProvider`).
+- **Sleep timer** (`playback/SleepTimer`): a process-wide `StateFlow`, set by the player screen
+  and driven by `PlaybackService` (screen and service share a process; the timer isn't persisted).
+  A countdown runs only while playing, on the service's 500ms tick, and fades the ExoPlayer's
+  volume over its last 10s; shake-to-restart listens to the accelerometer only while a countdown
+  runs. "End of episode" works by lining *nothing* up behind the current episode (`syncUpNext`
+  bails), so the player reaches `STATE_ENDED`, which marks it played and loads the next one
+  paused. "End of chapter" is a target position in the current episode.
+- **Per-podcast playback settings** (`Podcast.playbackSpeed` / `skipIntroSeconds` /
+  `skipOutroSeconds`, 0 = off; the sheet `ui/podcast/PodcastSettingsSheet`): the service follows
+  the playing episode's podcast row (`followPodcast`), applying speed and intro when a *different*
+  episode starts (not on an audio/video source swap) and a changed speed at once. An episode with no
+  podcast speed starts at `AppSettings.playbackSpeed`, which follows the speed chip. The outro is
+  skipped only when playback *runs into* it (a seek into it is left alone).
+- Skip silence (`ExoPlayer.skipSilenceEnabled`) and volume boost (a `LoudnessEnhancer` on the
+  player's audio session) follow their preferences live through a prefs listener in the service.
 - `PlaybackService` persists resume position periodically and on play/pause changes, and
   auto-marks an episode played on `Player.STATE_ENDED`. The home-screen widget mirrors playback
   state via `WidgetState` (a SharedPreferences snapshot) updated from the same player listener —
@@ -319,9 +369,14 @@ swipe-refresh, streaming playback (background service, lock-screen controls, ski
 mini-player + full player with a shared-element artwork transition, mark played (manual/bulk/auto,
 with Undo), resume positions, home-screen widget, light/dark following the system, optional
 Material You accent, an optional Material 3 theme and pure-black dark mode, live search while typing, episode downloads/offline
-playback, video podcasts (audio first, with a toggle to watch), in-app updates from GitHub releases, JSON backup export/import in
+playback, video podcasts (audio first, with a toggle to watch), in-app updates from GitHub releases, sleep timer, skip
+silence + volume boost, per-podcast speed / intro / outro, Podcasting 2.0 transcripts (`feed/TranscriptParser`: VTT, SRT,
+JSON, HTML/text; fetched on demand, cached in memory; `ui/player/TranscriptSheet`), OPML import/export
+(`data/OpmlManager`; import adds feeds stale and lets the refresh pass fetch them), JSON backup export/import in
 Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next,
 preferences; import merges and never deletes; local podcasts and downloads are left out).
+
+Planned but not started: see `TODO.md`.
 
 **Downloads**: strictly user-initiated — there is no auto-download and none should be added. An
 episode with video asks before downloading: a choice of versions when audio and video are separate

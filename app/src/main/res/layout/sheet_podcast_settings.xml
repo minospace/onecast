@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A podcast's own playback settings (see ui/podcast/PodcastSettingsSheet). The sheet is the surface,
+     so its rows sit on it ungrouped. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:alpha="0.6"
+            android:background="@drawable/grabber" />
+    </FrameLayout>
+
+    <TextView
+        style="@style/Onecast.Text.Headline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:text="@string/podcast_settings_title" />
+
+    <TextView
+        android:id="@+id/settings_podcast_name"
+        style="@style/Onecast.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="8dp"
+        android:ellipsize="end"
+        android:paddingHorizontal="24dp"
+        android:singleLine="true" />
+
+    <LinearLayout
+        android:id="@+id/settings_speed"
+        style="@style/Onecast.Row"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:background="?attr/selectableItemBackground"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Onecast.Text.ListTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/podcast_settings_speed" />
+
+        <TextView
+            android:id="@+id/settings_speed_value"
+            style="@style/Onecast.Text.ListSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="?attr/appPrimaryText" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/settings_intro"
+        style="@style/Onecast.Row"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:background="?attr/selectableItemBackground"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Onecast.Text.ListTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/podcast_settings_intro" />
+
+        <TextView
+            android:id="@+id/settings_intro_value"
+            style="@style/Onecast.Text.ListSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="?attr/appPrimaryText" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/settings_outro"
+        style="@style/Onecast.Row"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:background="?attr/selectableItemBackground"
+        android:orientation="vertical">
+
+        <TextView
+            style="@style/Onecast.Text.ListTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/podcast_settings_outro" />
+
+        <TextView
+            android:id="@+id/settings_outro_value"
+            style="@style/Onecast.Text.ListSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="?attr/appPrimaryText" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/settings_reverse"
+        style="@style/Onecast.Row"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/Onecast.Text.ListTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/action_reverse_queue" />
+
+            <TextView
+                style="@style/Onecast.Text.ListSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/podcast_settings_reverse_summary" />
+        </LinearLayout>
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/settings_reverse_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clickable="false"
+            android:focusable="false" />
+    </LinearLayout>
+</LinearLayout>

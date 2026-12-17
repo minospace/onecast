@@ -40,6 +40,8 @@
         <item name="onecastSliderStyle">@style/Onecast.Slider</item>
         <item name="onecastPlayerPlayStyle">@style/Onecast.Player.Play</item>
         <item name="onecastPlayerSkipStyle">@style/Onecast.Player.Skip</item>
+        <item name="onecastPlayerPlayIconStyle">@style/Onecast.Player.PlayIcon</item>
+        <item name="onecastPlayerPlayLabelStyle">@style/Onecast.Player.PlayLabel</item>
         <item name="onecastMiniPlayStyle">@style/Onecast.MiniPlayer.Play</item>
         <item name="onecastMiniSkipStyle">@style/Onecast.MiniPlayer.Skip</item>
         <!-- Enable shared-element / window content transitions (mini-player → full player). -->
@@ -136,6 +138,8 @@
         <item name="onecastSliderStyle">@style/Onecast.Material3.Slider</item>
         <item name="onecastPlayerPlayStyle">@style/Onecast.Material3.Player.Play</item>
         <item name="onecastPlayerSkipStyle">@style/Onecast.Material3.Player.Skip</item>
+        <item name="onecastPlayerPlayIconStyle">@style/Onecast.Material3.Player.PlayIcon</item>
+        <item name="onecastPlayerPlayLabelStyle">@style/Onecast.Material3.Player.PlayLabel</item>
         <item name="onecastMiniPlayStyle">@style/Onecast.Material3.MiniPlayer.Play</item>
         <item name="onecastMiniSkipStyle">@style/Onecast.Material3.MiniPlayer.Skip</item>
         <!-- State layers in on-surface rather than SESL's grey. -->
@@ -151,6 +155,13 @@
         <item name="toolbarStyle">@style/Onecast.Material3.Toolbar</item>
         <item name="switchStyle">@style/Onecast.Material3.Switch</item>
         <item name="android:listSeparatorTextViewStyle">@style/Onecast.Material3.ListSeparator</item>
+        <!-- Material 3 dialogs (layout, container, motion; Material3.styleDialog finishes them) and
+             menus (PopupMenus read these from the activity theme; the toolbar's overflow gets the
+             same through its popupTheme). -->
+        <item name="alertDialogTheme">@style/ThemeOverlay.Onecast.Material3.Dialog</item>
+        <item name="popupMenuStyle">@style/Onecast.Material3.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/Onecast.Material3.MenuItemText</item>
+        <item name="dropDownListViewStyle">@style/Onecast.Material3.MenuList</item>
     </style>
 
     <!-- The window background, kept apart from the overlay above because the full player's window

@@ -8,7 +8,10 @@
 
     <style name="Onecast.Material3.Toolbar" parent="Widget.AppCompat.Toolbar">
         <item name="background">?attr/appPage</item>
+        <item name="popupTheme">@style/ThemeOverlay.Onecast.Material3.Popup</item>
     </style>
+
+    <style name="Base.Onecast.Material3.Dialog" parent="ThemeOverlay.AppCompat.Dialog.Alert" />
     <!-- Settings category labels (SESL's list separator): accent, sitting just above their group. -->
     <style name="Onecast.Material3.ListSeparator" parent="Widget.AppCompat.TextView.ListSeparator">
         <item name="android:textColor">?attr/appPrimaryText</item>

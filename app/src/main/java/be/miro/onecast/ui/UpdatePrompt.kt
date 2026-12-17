@@ -48,7 +48,7 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
                 append(update.notes)
             }
         }
-        AlertDialog.Builder(activity)
+        DialogBuilder(activity)
             .setTitle(activity.getString(R.string.update_dialog_title, version))
             .setMessage(message)
             .setPositiveButton(R.string.update_dialog_confirm) { _, _ -> proceed(update) }
@@ -70,7 +70,7 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
     private fun proceed(update: AppUpdate) {
         val installer = activity.appUpdates.installer
         when {
-            !installer.canUpdateInPlace() -> AlertDialog.Builder(activity)
+            !installer.canUpdateInPlace() -> DialogBuilder(activity)
                 .setTitle(R.string.update_debug_title)
                 .setMessage(R.string.update_debug_message)
                 .setPositiveButton(R.string.update_open_github) { _, _ -> openPage(update) }
@@ -79,7 +79,7 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
 
             !installer.supportsInAppInstall() -> openPage(update)
 
-            !installer.canRequestInstalls() -> AlertDialog.Builder(activity)
+            !installer.canRequestInstalls() -> DialogBuilder(activity)
                 .setTitle(R.string.update_permission_title)
                 .setMessage(R.string.update_permission_message)
                 .setPositiveButton(R.string.update_permission_confirm) { _, _ -> requestPermission(update) }

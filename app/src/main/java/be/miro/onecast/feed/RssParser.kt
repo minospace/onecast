@@ -42,6 +42,8 @@ class RssParser {
         var itImage: String? = null
         var itChaptersUrl: String? = null
         val itChapters = mutableListOf<Chapter>()
+        var itTranscriptUrl: String? = null
+        var itTranscriptType: String? = null
         // The mime type of the <podcast:alternateEnclosure> currently open, if any: its URL lives in
         // a nested <podcast:source>, so the type has to be carried across to that tag.
         var altEnclosureType: String? = null
@@ -59,6 +61,7 @@ class RssParser {
                             itTitle = null; itGuid = null; itDesc = null; itAudio = null
                             itVideo = null; itPubDate = 0L; itDuration = 0L; itImage = null
                             itChaptersUrl = null; itChapters.clear(); altEnclosureType = null
+                            itTranscriptUrl = null; itTranscriptType = null
                         }
                         name.equals("enclosure", true) && insideItem -> {
                             val url = parser.getAttributeValue(null, "url")
@@ -117,6 +120,17 @@ class RssParser {
                                 itChaptersUrl = url
                             }
                         }
+                        // Podcasting 2.0: a transcript, often offered in several formats. Keep the
+                        // one with timings the player can follow (see transcriptRank).
+                        name.equals("podcast:transcript", true) && insideItem -> {
+                            val url = parser.getAttributeValue(null, "url")
+                                ?.takeIf { it.startsWith("http", true) }
+                            val type = parser.getAttributeValue(null, "type")?.trim()?.lowercase()
+                            if (url != null && transcriptRank(type, url) > transcriptRank(itTranscriptType, itTranscriptUrl)) {
+                                itTranscriptUrl = url
+                                itTranscriptType = type
+                            }
+                        }
                         // Podlove Simple Chapters: inline, self-closing chapter elements.
                         name.equals("psc:chapter", true) && insideItem -> {
                             val start = parser.getAttributeValue(null, "start")
@@ -160,6 +174,8 @@ class RssParser {
                                             imageUrl = itImage,
                                             chapters = itChapters.sortedBy { it.startMs },
                                             chaptersUrl = itChaptersUrl,
+                                            transcriptUrl = itTranscriptUrl,
+                                            transcriptType = itTranscriptType,
                                         ),
                                     )
                                 }
@@ -189,6 +205,25 @@ class RssParser {
         }
 
         return ParsedFeed(channelTitle, channelAuthor, channelDescription, channelImage, episodes)
+    }
+
+    /**
+     * How useful a transcript format is: timed formats first, since those can follow along and seek
+     * (VTT and SRT are cue-sized, JSON is often word-level and has to be stitched back into
+     * sentences), then plain text and HTML, which can only be read. 0 = nothing / unusable.
+     */
+    private fun transcriptRank(type: String?, url: String?): Int {
+        if (url == null) return 0
+        val t = type.orEmpty()
+        val path = url.substringBefore('?').lowercase()
+        return when {
+            t.contains("vtt") || path.endsWith(".vtt") -> 5
+            t.contains("srt") || t.contains("subrip") || path.endsWith(".srt") -> 4
+            t.contains("json") || path.endsWith(".json") -> 3
+            t.contains("html") || path.endsWith(".html") || path.endsWith(".htm") -> 2
+            t.startsWith("text/") || path.endsWith(".txt") -> 1
+            else -> 0
+        }
     }
 
     /**

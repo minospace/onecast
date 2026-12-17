@@ -26,4 +26,7 @@ data class ParsedEpisode(
     val chapters: List<Chapter> = emptyList(),
     /** Podcasting 2.0 JSON chapters URL, if present. */
     val chaptersUrl: String? = null,
+    /** The best Podcasting 2.0 transcript offered, if any (see `RssParser.transcriptRank`). */
+    val transcriptUrl: String? = null,
+    val transcriptType: String? = null,
 )

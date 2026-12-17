@@ -7,6 +7,8 @@ import be.miro.onecast.feed.FeedFetcher
 import be.miro.onecast.feed.ItunesSearchClient
 import be.miro.onecast.feed.ParsedFeed
 import be.miro.onecast.feed.PodcastSearchResult
+import be.miro.onecast.feed.Transcript
+import be.miro.onecast.feed.TranscriptParser
 import be.miro.onecast.local.LocalMediaStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import android.util.LruCache
 import java.io.File
 import java.util.UUID
 
@@ -26,7 +30,7 @@ class PodcastRepository(
     private val queueDao: QueueDao,
     private val downloadStore: DownloadStore,
     private val localStore: LocalMediaStore,
-    httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = OkHttpClient(),
 ) {
     private val feedFetcher = FeedFetcher(httpClient)
     private val itunes = ItunesSearchClient(httpClient)
@@ -402,6 +406,10 @@ class PodcastRepository(
     suspend fun setReverseQueue(podcastId: Long, reverse: Boolean) =
         podcastDao.setReverseQueue(podcastId, reverse)
 
+    /** Saves a podcast's own playback settings; 0 for any of them means "off" / "use the app's". */
+    suspend fun setPlaybackSettings(podcastId: Long, speed: Float, introSeconds: Int, outroSeconds: Int) =
+        podcastDao.setPlaybackSettings(podcastId, speed, introSeconds.coerceAtLeast(0), outroSeconds.coerceAtLeast(0))
+
     suspend fun setPlayed(episodeId: Long, played: Boolean) = episodeDao.setPlayed(episodeId, played)
 
     /**
@@ -436,6 +444,35 @@ class PodcastRepository(
         }
     }
 
+    /** Parsed transcripts by URL: re-opening the transcript (or the player) shouldn't refetch it. */
+    private val transcripts = LruCache<String, Transcript>(TRANSCRIPT_CACHE_SIZE)
+
+    /**
+     * The episode's transcript, fetched and parsed on first request; null when it has none or it
+     * couldn't be loaded (the caller says so). Kept in memory only — they're cheap to fetch again.
+     */
+    suspend fun loadTranscript(episodeId: Long): Transcript? {
+        val episode = episodeDao.getById(episodeId) ?: return null
+        val url = episode.transcriptUrl ?: return null
+        transcripts.get(url)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder().url(url).header("User-Agent", "OnecastApp/1.0 (Android)").build()
+                val body = httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext null
+                    response.body?.string()
+                } ?: return@withContext null
+                TranscriptParser.parse(body, episode.transcriptType, url)
+                    .takeIf { it.lines.isNotEmpty() }
+                    ?.also { transcripts.put(url, it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
     /**
      * Writes only the feed-owned columns: [existing] was read before a network fetch, and writing the
      * whole row back would undo anything the user changed meanwhile (e.g. reverse Up Next).
@@ -467,6 +504,8 @@ class PodcastRepository(
                 imageUrl = e.imageUrl,
                 chapters = e.chapters,
                 chaptersUrl = e.chaptersUrl,
+                transcriptUrl = e.transcriptUrl,
+                transcriptType = e.transcriptType,
             )
         }
         // IGNORE conflicts on (podcastId, guid) → only genuinely new episodes are added; ones that
@@ -477,5 +516,6 @@ class PodcastRepository(
     private companion object {
         const val LOCAL_FEED_PREFIX = "onecast:local/"
         const val LOCAL_GUID_PREFIX = "onecast:local-episode/"
+        const val TRANSCRIPT_CACHE_SIZE = 4
     }
 }

@@ -32,4 +32,13 @@ data class Podcast(
      * things like audiobooks whose chapters end up dated in reverse reading order.
      */
     val reverseQueue: Boolean = false,
+    /**
+     * Playback speed for this podcast's episodes, applied when one starts; 0 means "no preference"
+     * — the app-wide speed the user last picked (see `AppSettings.playbackSpeed`) applies instead.
+     */
+    val playbackSpeed: Float = 0f,
+    /** Seconds skipped at the start of every episode (a recurring intro); 0 skips nothing. */
+    val skipIntroSeconds: Int = 0,
+    /** Seconds cut from the end of every episode (a recurring outro or ad); 0 cuts nothing. */
+    val skipOutroSeconds: Int = 0,
 )

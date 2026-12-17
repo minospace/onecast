@@ -79,6 +79,8 @@ class BackupManager(
                         .put("durationMs", e.durationMs)
                         .putOpt("imageUrl", e.imageUrl)
                         .putOpt("chaptersUrl", e.chaptersUrl)
+                        .putOpt("transcriptUrl", e.transcriptUrl)
+                        .putOpt("transcriptType", e.transcriptType)
                         .put("played", e.isPlayed)
                         .put("positionMs", e.positionMs),
                 )
@@ -91,6 +93,9 @@ class BackupManager(
                     .putOpt("description", podcast.description)
                     .putOpt("artworkUrl", podcast.artworkUrl)
                     .put("reverseQueue", podcast.reverseQueue)
+                    .put("playbackSpeed", podcast.playbackSpeed.toDouble())
+                    .put("skipIntroSeconds", podcast.skipIntroSeconds)
+                    .put("skipOutroSeconds", podcast.skipOutroSeconds)
                     .put("episodes", episodesJson),
             )
         }
@@ -148,11 +153,16 @@ class BackupManager(
                 val p = podcastsJson.optJSONObject(i) ?: continue
                 val feedUrl = p.optString("feedUrl").takeIf { it.isNotBlank() } ?: continue
                 val reverse = p.optBoolean("reverseQueue")
+                // Absent from backups made before per-podcast settings: "off" for all three.
+                val speed = p.optDouble("playbackSpeed", 0.0).toFloat().takeIf { it in 0.25f..4f } ?: 0f
+                val intro = p.optInt("skipIntroSeconds").coerceAtLeast(0)
+                val outro = p.optInt("skipOutroSeconds").coerceAtLeast(0)
                 val existing = podcastDao.getByFeedUrl(feedUrl)
                 val podcastId = if (existing != null) {
                     // A user-created podcast can't collide with a real feed URL; don't touch it if it somehow does.
                     if (existing.isLocal) continue
                     if (existing.reverseQueue != reverse) podcastDao.setReverseQueue(existing.id, reverse)
+                    podcastDao.setPlaybackSettings(existing.id, speed, intro, outro)
                     existing.id
                 } else {
                     added++
@@ -166,6 +176,9 @@ class BackupManager(
                             artworkUrl = p.optStringOrNull("artworkUrl"),
                             lastRefreshed = 0,
                             reverseQueue = reverse,
+                            playbackSpeed = speed,
+                            skipIntroSeconds = intro,
+                            skipOutroSeconds = outro,
                         ),
                     )
                 }
@@ -188,6 +201,8 @@ class BackupManager(
                         durationMs = e.optLong("durationMs"),
                         imageUrl = e.optStringOrNull("imageUrl"),
                         chaptersUrl = e.optStringOrNull("chaptersUrl"),
+                        transcriptUrl = e.optStringOrNull("transcriptUrl"),
+                        transcriptType = e.optStringOrNull("transcriptType"),
                         isPlayed = e.optBoolean("played"),
                         positionMs = e.optLong("positionMs").coerceAtLeast(0),
                     )

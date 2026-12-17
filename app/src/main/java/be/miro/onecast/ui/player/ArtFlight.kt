@@ -109,6 +109,9 @@ internal class ArtFlight(private val art: ImageView, private val target: Rect?) 
             }
             clipToOutline = true
         }
+        // A cover shape (Settings) scales with the stand-in, so it lands as the mini-player's
+        // artwork, which has the same shape.
+        CoverShapes.shapeOf(art)?.let { CoverShapes.apply(stand, it, 0f) }
         host.addView(stand)
         ghost = stand
         art.visibility = View.INVISIBLE

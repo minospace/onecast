@@ -47,6 +47,10 @@ data class Episode(
     val chapters: List<Chapter> = emptyList(),
     /** Podcasting 2.0 JSON chapters URL, fetched lazily when none are inline. */
     val chaptersUrl: String? = null,
+    /** Podcasting 2.0 transcript (`<podcast:transcript>`), fetched lazily when the user opens it. */
+    val transcriptUrl: String? = null,
+    /** The transcript's mime type: decides how [transcriptUrl] is parsed (see `TranscriptParser`). */
+    val transcriptType: String? = null,
     /**
      * Absolute path of the downloaded audio file, or null when the episode isn't downloaded.
      * Only ever set by an explicit user download — nothing downloads on its own.

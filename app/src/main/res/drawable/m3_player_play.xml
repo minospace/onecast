@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 theme: the player's play/pause, a large primary button. Its corners morph between a rounded square (paused) and a pill (playing), see ui/Material3. -->
+<!-- Material 3 theme: the player's play/pause, a wide primary pill with icon and label. Its
+     corners morph to a rounded square while playing (the M3 toggle's "selected" shape), see
+     ui/Material3. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="#33FFFFFF">
     <item android:id="@id/m3_shape">
         <shape android:shape="rectangle">
-            <corners android:radius="24dp" />
+            <corners android:radius="999dp" />
             <solid android:color="?attr/colorPrimary" />
         </shape>
     </item>

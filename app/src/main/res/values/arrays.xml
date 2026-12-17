@@ -1,5 +1,25 @@
 <resources>
     <!-- Rewind / forward jump amounts, in seconds. -->
+    <!-- Settings → "Now playing cover shape" (ui/player/CoverShape). -->
+    <string-array name="cover_shape_entries">
+        <item>Default</item>
+        <item>Circle</item>
+        <item>Squircle</item>
+        <item>Cookie</item>
+        <item>Scallop</item>
+        <item>Flower</item>
+        <item>Clover</item>
+    </string-array>
+    <string-array name="cover_shape_values" translatable="false">
+        <item>default</item>
+        <item>circle</item>
+        <item>squircle</item>
+        <item>cookie9</item>
+        <item>cookie12</item>
+        <item>flower</item>
+        <item>clover</item>
+    </string-array>
+
     <string-array name="skip_entries">
         <item>5 seconds</item>
         <item>10 seconds</item>

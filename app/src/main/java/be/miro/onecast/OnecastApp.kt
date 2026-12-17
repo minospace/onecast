@@ -3,11 +3,16 @@ package be.miro.onecast
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentManager
 import be.miro.onecast.ui.Material3
 import android.content.Context
 import be.miro.onecast.data.AppDatabase
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.BackupManager
+import be.miro.onecast.data.OpmlManager
 import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.download.DownloadStore
 import be.miro.onecast.download.EpisodeDownloader
@@ -27,20 +32,31 @@ class OnecastApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Material 3 theme, every screen: the large app bar's start-aligned title, and the press
-        // motion on its buttons.
+        // Material 3 theme, every screen: the large app bar's start-aligned title, the press motion
+        // on its buttons, and M3 dialogs for dialog fragments (Settings' pickers), whose dialogs
+        // are built inside the library rather than through DialogBuilder.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
                 Material3.styleAppBar(activity)
                 Material3.decorate(activity)
             }
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                (activity as? FragmentActivity)?.supportFragmentManager
+                    ?.registerFragmentLifecycleCallbacks(dialogFragments, true)
+            }
             override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
+    }
+
+    /** Finishes a dialog fragment's dialog as an M3 one once it's showing (see Material3.styleDialog). */
+    private val dialogFragments = object : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
+            (f as? DialogFragment)?.dialog?.let(Material3::styleDialog)
+        }
     }
 
     private val downloadStore by lazy { DownloadStore(this) }
@@ -67,6 +83,8 @@ class OnecastApp : Application() {
     val backups by lazy {
         BackupManager(database, getSharedPreferences(AppSettings.PREFS_NAME, MODE_PRIVATE))
     }
+
+    val opml by lazy { OpmlManager(database) }
 
     val downloads by lazy { EpisodeDownloader(this, repository, downloadStore) }
 
@@ -98,6 +116,10 @@ val Context.episodeDownloads: EpisodeDownloader
 /** Convenience accessor for backup export/import from any Context. */
 val Context.backups: BackupManager
     get() = (applicationContext as OnecastApp).backups
+
+/** Convenience accessor for OPML subscription import/export from any Context. */
+val Context.opml: OpmlManager
+    get() = (applicationContext as OnecastApp).opml
 
 /** Convenience accessor for updating the app from GitHub from any Context. */
 val Context.appUpdates: AppUpdates

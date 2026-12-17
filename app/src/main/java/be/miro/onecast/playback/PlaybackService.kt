@@ -4,14 +4,24 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -24,6 +34,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import be.miro.onecast.OnecastApp
+import be.miro.onecast.data.AppSettings
+import be.miro.onecast.data.Podcast
 import be.miro.onecast.data.QueuedSource
 import be.miro.onecast.widget.WidgetState
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +62,9 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var progressJob: Job? = null
+
+    /** The ExoPlayer itself (the session holds a wrapper): volume, silence skipping, audio session. */
+    private var exoPlayer: ExoPlayer? = null
 
     private val repository get() = (application as OnecastApp).repository
     private val settings get() = (application as OnecastApp).settings
@@ -111,8 +126,13 @@ class PlaybackService : MediaSessionService() {
             .setSeekBackIncrementMs(settings.rewindSeconds * 1000L)
             .setSeekForwardIncrementMs(settings.forwardSeconds * 1000L)
             .build()
+        exoPlayer = player
+        player.skipSilenceEnabled = settings.skipSilence
+        player.setPlaybackSpeed(settings.playbackSpeed)
 
         player.addListener(playerListener)
+        // ExoPlayer usually has its audio session from the start, so no change is ever reported.
+        attachLoudness(player.audioSessionId)
         // A process killed mid-playback leaves the widget's snapshot saying "playing", which would
         // make its button show Pause (and do the opposite). Nothing is playing in a fresh service.
         WidgetState.read(this)?.takeIf { it.isPlaying }?.let { s ->
@@ -137,6 +157,22 @@ class PlaybackService : MediaSessionService() {
                 upNextSyncRequests.onStart { emit(Unit) },
             ) { sources, _ -> sources }.collectLatest { sources -> syncUpNext(player, sources) }
         }
+        // The sleep timer is set from the player screen; follow it here. A change to or from "end of
+        // episode" also changes what's lined up behind the current episode (see syncUpNext).
+        scope.launch {
+            var wasEndOfEpisode = SleepTimer.stopsAtEpisodeEnd
+            SleepTimer.state.collect { state ->
+                if (state == null) exoPlayer?.volume = 1f
+                if (SleepTimer.stopsAtEpisodeEnd != wasEndOfEpisode) {
+                    wasEndOfEpisode = SleepTimer.stopsAtEpisodeEnd
+                    upNextSyncRequests.tryEmit(Unit)
+                }
+                updateShakeListener()
+                updateTicker()
+            }
+        }
+        getSharedPreferences(AppSettings.PREFS_NAME, MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(prefsListener)
         // The widget isn't refreshed while the screen is off (nobody can see it); catch it up the
         // moment the screen comes back on so it never shows a stale position.
         val screenOn = IntentFilter(Intent.ACTION_SCREEN_ON)
@@ -182,6 +218,15 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         progressJob?.cancel()
+        tickJob?.cancel()
+        podcastJob?.cancel()
+        // The timer only means something while there's playback for it to stop.
+        SleepTimer.cancel()
+        setShakeListening(false)
+        getSharedPreferences(AppSettings.PREFS_NAME, MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(prefsListener)
+        loudness?.release()
+        loudness = null
         runCatching { unregisterReceiver(screenOnReceiver) }
         session?.let { saveCurrentPosition(it.player) }
         session?.run {
@@ -190,6 +235,7 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         session = null
+        exoPlayer = null
         scope.cancel()
         super.onDestroy()
     }
@@ -220,6 +266,12 @@ class PlaybackService : MediaSessionService() {
         // Already finished: a new item after it would start playing on its own (playWhenReady is
         // still set), long after the user stopped listening. [advanceToQueuedEpisode] covers it.
         if (player.playbackState == Player.STATE_ENDED) return
+        // The sleep timer stops at the end of this episode: with nothing lined up the player ends
+        // instead of handing over (see onPlaybackStateChanged).
+        if (SleepTimer.stopsAtEpisodeEnd) {
+            dropItemsAfterCurrent(player)
+            return
+        }
         val nextSource = queue.firstOrNull { it.episodeId != currentId }
         if (nextSource == null) {
             dropItemsAfterCurrent(player)
@@ -293,7 +345,11 @@ class PlaybackService : MediaSessionService() {
             upNextSyncRequests.tryEmit(Unit)
             // A new episode is always listened to, never watched. Guarded on the id because
             // switching the *same* episode between its audio and video file also lands here.
-            if (episodeId != settings.lastEpisodeId) VideoMode.reset()
+            val newEpisode = episodeId != settings.lastEpisodeId
+            if (newEpisode) VideoMode.reset()
+            // Same episode (its audio/video source swapped, or reloaded): keep its podcast's
+            // settings as they are; a different one picks up its own podcast's.
+            if (newEpisode || podcastJob == null) followPodcast(episodeId, applyStart = true)
             // Remember what's loaded so it survives the service being killed while paused.
             settings.lastEpisodeId = episodeId
             // Unloaded rather than swapped — the episode was deleted out from under the player.
@@ -341,6 +397,19 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            // The speed chip moved: remember it as the app-wide speed, unless this episode's podcast
+            // has a speed of its own (then the change is just for this episode).
+            val podcast = currentPodcast ?: return
+            val playing = MediaItems.episodeId(session?.player?.currentMediaItem) ?: return
+            if (playing != podcastForEpisode) return
+            if (podcast.playbackSpeed <= 0f) settings.playbackSpeed = playbackParameters.speed
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            attachLoudness(audioSessionId)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             session?.player?.let { player ->
                 if (isPlaying && MediaItems.episodeId(player.currentMediaItem) == endedEpisodeId) {
@@ -352,6 +421,7 @@ class PlaybackService : MediaSessionService() {
             // Periodic saving only matters while the position is moving; a paused player is saved
             // once, right here, and then left alone instead of waking up every few seconds.
             if (isPlaying) startProgressLoop() else stopProgressLoop()
+            updateTicker()
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -363,9 +433,12 @@ class PlaybackService : MediaSessionService() {
             val player = session?.player ?: return
             val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
             endedEpisodeId = episodeId
+            // Sleep timer "end of episode": this is it. Line up what's next, but leave it paused.
+            val sleeping = SleepTimer.stopsAtEpisodeEnd
+            if (sleeping) SleepTimer.cancel()
             scope.launch {
                 repository.setPlayed(episodeId, true)
-                advanceToQueuedEpisode(player)
+                advanceToQueuedEpisode(player, autoplay = !sleeping)
             }
         }
     }
@@ -376,7 +449,7 @@ class PlaybackService : MediaSessionService() {
      * empty queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can
      * replay it.
      */
-    private suspend fun advanceToQueuedEpisode(player: Player) {
+    private suspend fun advanceToQueuedEpisode(player: Player, autoplay: Boolean = true) {
         // The user may have loaded something else between the episode ending and this running; only
         // follow the queue while the player is still parked at the end of the finished item. Read
         // everything first and re-check right before popping, so a fresh choice isn't overridden and
@@ -389,7 +462,7 @@ class PlaybackService : MediaSessionService() {
         repository.removeFromQueue(nextId)
         val startAt = if (next.isPlayed) 0L else next.positionMs
         VideoMode.load(player, next, podcast, startAt, settings.preloadVideo)
-        player.play()
+        if (autoplay) player.play() else player.pause()
     }
 
     /**
@@ -463,8 +536,237 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    // ── Per-podcast settings ───────────────────────────────────────────────
+
+    /** The podcast of the loaded episode, kept current so a change in its settings applies at once. */
+    private var currentPodcast: Podcast? = null
+
+    /** The episode [currentPodcast] was looked up for. */
+    private var podcastForEpisode = -1L
+    private var podcastJob: Job? = null
+
+    /**
+     * Follows the podcast of [episodeId]. With [applyStart], its first reading also starts the
+     * episode the podcast's way: its speed (or the app-wide one), and past its intro.
+     */
+    private fun followPodcast(episodeId: Long, applyStart: Boolean) {
+        podcastJob?.cancel()
+        currentPodcast = null
+        podcastForEpisode = -1L
+        if (episodeId < 0) {
+            podcastJob = null
+            updateTicker()
+            return
+        }
+        podcastJob = scope.launch {
+            val episode = repository.getEpisode(episodeId) ?: return@launch
+            var first = applyStart
+            repository.observePodcast(episode.podcastId).collect { podcast ->
+                val player = session?.player ?: return@collect
+                if (MediaItems.episodeId(player.currentMediaItem) != episodeId) return@collect
+                val previous = currentPodcast
+                currentPodcast = podcast
+                podcastForEpisode = episodeId
+                val speed = podcast?.playbackSpeed?.takeIf { it > 0f } ?: settings.playbackSpeed
+                if (first) {
+                    first = false
+                    if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
+                    skipIntro(player, podcast)
+                } else if (previous != null && podcast != null && previous.playbackSpeed != podcast.playbackSpeed) {
+                    // The podcast's speed was just changed (its settings sheet): this episode follows.
+                    player.setPlaybackSpeed(speed)
+                }
+                updateTicker()
+            }
+        }
+    }
+
+    /** Starts the episode after its intro — only from the very start, never over a resume point. */
+    private fun skipIntro(player: Player, podcast: Podcast?) {
+        val introMs = (podcast?.skipIntroSeconds ?: 0) * 1000L
+        if (introMs <= 0 || player.currentPosition >= introMs) return
+        val duration = player.duration.takeIf { it > 0 } ?: MediaItems.durationMs(player.currentMediaItem)
+        // Shorter than the bit to skip (a trailer, a bonus clip): play it whole.
+        if (duration in 1..introMs * 2) return
+        player.seekTo(introMs)
+    }
+
+    /**
+     * The episode just played into its podcast's outro: count it as finished. With something lined
+     * up that means moving on to it; otherwise jumping to the end, which ends the episode as usual.
+     */
+    private fun skipOutro(player: Player) {
+        val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        if (player.hasNextMediaItem()) {
+            scope.launch { repository.setPlayed(episodeId, true) }
+            endedEpisodeId = episodeId
+            player.seekToNextMediaItem()
+        } else {
+            player.seekTo(player.duration)
+        }
+    }
+
+    // ── Sleep timer, outro: a short tick while playing ─────────────────────
+
+    private var tickJob: Job? = null
+
+    /** Where the last tick found the player, to tell playing into the outro from seeking into it. */
+    private var lastTickPosition = -1L
+
+    /** Runs the tick only while it has something to watch: a sleep timer or an outro to skip. */
+    private fun updateTicker() {
+        val player = session?.player
+        val outro = (currentPodcast?.skipOutroSeconds ?: 0) > 0
+        val needed = player != null && player.isPlaying && (SleepTimer.isActive || outro)
+        if (!needed) {
+            tickJob?.cancel()
+            tickJob = null
+            return
+        }
+        if (tickJob?.isActive == true) return
+        tickJob = scope.launch {
+            var last = SystemClock.elapsedRealtime()
+            lastTickPosition = -1L
+            while (isActive) {
+                delay(TICK_MS)
+                val p = session?.player ?: break
+                if (!p.isPlaying) break
+                val now = SystemClock.elapsedRealtime()
+                tick(p, now - last)
+                last = now
+            }
+        }
+    }
+
+    private fun tick(player: Player, elapsedMs: Long) {
+        val position = player.currentPosition
+        val duration = player.duration
+        // Outro: only when playback runs into it, not when the user seeks there to listen.
+        val outroMs = (currentPodcast?.skipOutroSeconds ?: 0) * 1000L
+        if (outroMs > 0 && duration > outroMs * 2 && podcastForEpisode == MediaItems.episodeId(player.currentMediaItem)) {
+            val start = duration - outroMs
+            val crossed = lastTickPosition in 0 until start && position >= start &&
+                position - lastTickPosition < OUTRO_CROSSING_WINDOW_MS
+            lastTickPosition = position
+            if (crossed) {
+                lastTickPosition = -1L
+                skipOutro(player)
+                return
+            }
+        }
+
+        val timer = SleepTimer.state.value ?: return
+        val left = when (val mode = timer.mode) {
+            is SleepTimer.Mode.Duration -> SleepTimer.countDown(elapsedMs)
+            is SleepTimer.Mode.EndOfChapter -> {
+                // Another episode is playing now (picked by the user, or the chapter was the
+                // episode's last): that chapter is over.
+                if (MediaItems.episodeId(player.currentMediaItem) != mode.episodeId) 0L
+                else ((mode.positionMs - position) / player.playbackParameters.speed).toLong()
+            }
+            // Ends with the episode (see onPlaybackStateChanged); nothing to count.
+            SleepTimer.Mode.EndOfEpisode -> return
+        }
+        if (left <= 0L) {
+            player.pause()
+            SleepTimer.cancel() // the state collector puts the volume back
+            return
+        }
+        exoPlayer?.volume = if (left < SleepTimer.FADE_MS) left.toFloat() / SleepTimer.FADE_MS else 1f
+    }
+
+    // ── Shake to extend ────────────────────────────────────────────────────
+
+    private var shakeListening = false
+    private var lastShakeAt = 0L
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val (x, y, z) = event.values
+            val g = kotlin.math.sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
+            if (g < SHAKE_THRESHOLD_G) return
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastShakeAt < SHAKE_DEBOUNCE_MS) return
+            lastShakeAt = now
+            if (SleepTimer.restart()) {
+                exoPlayer?.volume = 1f
+                buzz()
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    /** Listens for a shake only while a countdown is running and the user wants it. */
+    private fun updateShakeListener() {
+        val mode = SleepTimer.state.value?.mode
+        setShakeListening(mode is SleepTimer.Mode.Duration && settings.sleepTimerShake)
+    }
+
+    private fun setShakeListening(listen: Boolean) {
+        if (listen == shakeListening) return
+        val sensors = getSystemService(SensorManager::class.java) ?: return
+        if (listen) {
+            val accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+            shakeListening = sensors.registerListener(shakeListener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+        } else {
+            sensors.unregisterListener(shakeListener)
+            shakeListening = false
+        }
+    }
+
+    /** A short buzz, so a shake in the dark is felt to have worked. */
+    private fun buzz() {
+        val vibrator = getSystemService(Vibrator::class.java) ?: return
+        if (!vibrator.hasVibrator()) return
+        runCatching { vibrator.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)) }
+    }
+
+    // ── Skip silence, volume boost ─────────────────────────────────────────
+
+    private var loudness: LoudnessEnhancer? = null
+
+    /** The boost lives on the player's audio session, so it's rebuilt whenever that changes. */
+    private fun attachLoudness(audioSessionId: Int) {
+        loudness?.release()
+        loudness = null
+        if (audioSessionId == C.AUDIO_SESSION_ID_UNSET) return
+        loudness = runCatching {
+            LoudnessEnhancer(audioSessionId).apply {
+                setTargetGain(VOLUME_BOOST_MB)
+                enabled = settings.volumeBoost
+            }
+        }.getOrNull()
+    }
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            AppSettings.KEY_SKIP_SILENCE -> exoPlayer?.skipSilenceEnabled = settings.skipSilence
+            AppSettings.KEY_VOLUME_BOOST -> {
+                val boost = settings.volumeBoost
+                val effect = loudness
+                if (effect != null) {
+                    runCatching { effect.enabled = boost }
+                } else if (boost) {
+                    exoPlayer?.let { attachLoudness(it.audioSessionId) }
+                }
+            }
+            AppSettings.KEY_SLEEP_SHAKE -> updateShakeListener()
+        }
+    }
+
     companion object {
         private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
+        private const val TICK_MS = 500L
+
+        /** A jump bigger than this between ticks was a seek, not playback reaching the outro. */
+        private const val OUTRO_CROSSING_WINDOW_MS = 3_000L
+
+        private const val SHAKE_THRESHOLD_G = 2.5f
+        private const val SHAKE_DEBOUNCE_MS = 1_500L
+
+        /** +7 dB: lifts quiet, badly mastered episodes without clipping well-mastered ones much. */
+        private const val VOLUME_BOOST_MB = 700
     }
 }
 

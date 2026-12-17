@@ -1,9 +1,25 @@
 package be.miro.onecast.ui
 
+import android.content.Context
 import android.view.View
 import androidx.appcompat.app.AlertDialog
 import be.miro.onecast.R
 import com.google.android.material.snackbar.Snackbar
+
+/**
+ * The app's AlertDialog builder: use it instead of `AlertDialog.Builder`. It's the same builder,
+ * except that under the Material 3 theme the dialog is created straight away and finished by
+ * [Material3.styleDialog], so it opens as an M3 dialog rather than SESL's bottom sheet-like one.
+ */
+class DialogBuilder(context: Context) : AlertDialog.Builder(context) {
+    override fun create(): AlertDialog = super.create().also { dialog ->
+        if (Material3.isActive(dialog.context)) {
+            // Dialog.create() runs onCreate now (show() then skips it), so the views exist to style.
+            dialog.create()
+            Material3.styleDialog(dialog)
+        }
+    }
+}
 
 /**
  * Show this confirmation dialog with its confirm button in the design system's `danger` colour —

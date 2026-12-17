@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 dialog, closing: faster than it opened (150ms), sliding back up and out. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@interpolator/m3_emphasized_accelerate">
+    <translate
+        android:duration="150"
+        android:fromYDelta="0"
+        android:toYDelta="-12%" />
+    <alpha
+        android:duration="150"
+        android:fromAlpha="1"
+        android:toAlpha="0" />
+</set>

@@ -27,6 +27,8 @@ import be.miro.onecast.appUpdates
 import be.miro.onecast.backups
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.BackupManager
+import be.miro.onecast.data.OpmlManager
+import be.miro.onecast.opml
 import be.miro.onecast.databinding.ActivitySettingsBinding
 import be.miro.onecast.podcastRepository
 import be.miro.onecast.update.UpdateInstaller
@@ -81,6 +83,17 @@ class SettingsActivity : AppCompatActivity() {
             ActivityResultContracts.OpenDocument(),
         ) { uri -> uri?.let(::confirmImport) }
 
+        private val exportOpml = registerForActivityResult(
+            object : ActivityResultContracts.CreateDocument() {
+                override fun createIntent(context: android.content.Context, input: String) =
+                    super.createIntent(context, input).setType(OPML_MIME)
+            },
+        ) { uri -> uri?.let(::runOpmlExport) }
+
+        private val importOpml = registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> uri?.let(::runOpmlImport) }
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             // Write into the same prefs file AppSettings reads, so changes reach playback directly.
             preferenceManager.sharedPreferencesName = AppSettings.PREFS_NAME
@@ -127,6 +140,15 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>(KEY_BACKUP_EXPORT)?.setOnPreferenceClickListener {
                 val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                 exportBackup.launch("onecast-backup-$date.json")
+                true
+            }
+            findPreference<Preference>(KEY_OPML_EXPORT)?.setOnPreferenceClickListener {
+                exportOpml.launch("onecast-subscriptions.opml")
+                true
+            }
+            findPreference<Preference>(KEY_OPML_IMPORT)?.setOnPreferenceClickListener {
+                // OPML files come tagged every which way (or as nothing at all), so take any file.
+                importOpml.launch(arrayOf(OPML_MIME, "text/xml", "application/xml", "application/octet-stream", "text/*", "*/*"))
                 true
             }
             findPreference<Preference>(KEY_BACKUP_IMPORT)?.setOnPreferenceClickListener {
@@ -199,7 +221,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         private fun confirmImport(uri: Uri) {
-            AlertDialog.Builder(requireContext())
+            DialogBuilder(requireContext())
                 .setTitle(R.string.backup_import_confirm_title)
                 .setMessage(R.string.backup_import_confirm_message)
                 .setPositiveButton(R.string.backup_import_confirm) { _, _ -> runImport(uri) }
@@ -228,6 +250,47 @@ class SettingsActivity : AppCompatActivity() {
                     app.getString(R.string.backup_import_failed)
                 } catch (_: Exception) {
                     app.getString(R.string.backup_import_read_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            }
+        }
+
+        private fun runOpmlExport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    app.opml.export(app.contentResolver, uri)
+                    app.getString(R.string.opml_exported)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    app.getString(R.string.opml_export_failed)
+                }
+                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        /** No confirmation: an OPML import only ever adds subscriptions, never changes or removes. */
+        private fun runOpmlImport(uri: Uri) {
+            val app = requireContext().applicationContext as OnecastApp
+            app.appScope.launch {
+                val message = try {
+                    val result = app.opml.import(app.contentResolver, uri)
+                    when {
+                        result.found == 0 -> app.getString(R.string.opml_import_empty)
+                        result.added == 0 -> app.getString(R.string.opml_imported_none)
+                        else -> {
+                            // Added stale, so this fetches each new podcast's episodes.
+                            app.appScope.launch { app.podcastRepository.refreshStalePodcasts() }
+                            app.resources.getQuantityString(R.plurals.opml_imported, result.added, result.added)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: OpmlManager.InvalidOpmlException) {
+                    app.getString(R.string.opml_import_failed)
+                } catch (_: Exception) {
+                    app.getString(R.string.opml_import_read_failed)
                 }
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
             }
@@ -406,6 +469,9 @@ class SettingsActivity : AppCompatActivity() {
             const val KEY_BACKUP_EXPORT = "backup_export"
             const val KEY_BACKUP_IMPORT = "backup_import"
             const val BACKUP_MIME = "application/json"
+            const val KEY_OPML_EXPORT = "opml_export"
+            const val KEY_OPML_IMPORT = "opml_import"
+            const val OPML_MIME = "text/x-opml"
         }
     }
 }

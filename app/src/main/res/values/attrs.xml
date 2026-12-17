@@ -47,6 +47,8 @@
     <attr name="onecastSliderStyle" format="reference" />
     <attr name="onecastPlayerPlayStyle" format="reference" />
     <attr name="onecastPlayerSkipStyle" format="reference" />
+    <attr name="onecastPlayerPlayIconStyle" format="reference" />  <!-- inside onecastPlayerPlayStyle -->
+    <attr name="onecastPlayerPlayLabelStyle" format="reference" /> <!-- "Play"/"Pause"; gone in One UI -->
     <attr name="onecastMiniPlayStyle" format="reference" />
     <attr name="onecastMiniSkipStyle" format="reference" />
 </resources>

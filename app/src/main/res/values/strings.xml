@@ -80,8 +80,6 @@
     <string name="queue_title">Up Next</string>
     <string name="action_queue">Up Next</string>
     <string name="action_reverse_queue">Reverse Up Next order</string>
-    <string name="reverse_queue_on">Up Next now follows older episodes</string>
-    <string name="reverse_queue_off">Up Next now follows newer episodes</string>
     <string name="queue_empty">Nothing in Up Next</string>
     <string name="queue_empty_hint">Long-press an episode to add it here. It plays automatically after the current one.</string>
     <string name="queue_play_next">Play next</string>
@@ -187,6 +185,9 @@
     <string name="settings_material3_summary">Use Google\'s Material 3 look instead of One UI: colours taken from your wallpaper for the background, cards and text, with Material 3 corner shapes.</string>
     <string name="settings_expressive_title">Material You colours</string>
     <string name="settings_expressive_summary">Tint the accent with the Material 3 Expressive palette taken from your wallpaper, instead of the One UI blue. Backgrounds stay unchanged.</string>
+    <string name="settings_cover_shape_title">Now playing cover shape</string>
+    <string name="settings_wavy_progress_title">Wavy progress bar</string>
+    <string name="settings_wavy_progress_summary">Show how far you are in an episode as a wave that moves while it plays and flattens when paused.</string>
     <string name="settings_amoled_title">Pure black dark mode</string>
     <string name="settings_amoled_summary">Turn the grouped cards black too, for an all-black look in dark mode. No effect in light mode.</string>
     <string name="settings_section_backup">Backup</string>
@@ -247,4 +248,57 @@
     <string name="update_failed_truncated">the download ended early</string>
     <string name="update_failed_corrupt">the downloaded file is damaged</string>
     <string name="update_failed_signature">it\'s signed with a different key than the installed app</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Turn off timer</string>
+    <string name="sleep_timer_end_of_episode">End of episode</string>
+    <string name="sleep_timer_end_of_chapter">End of chapter</string>
+    <string name="sleep_timer_minutes">%1$d minutes</string>
+    <string name="sleep_timer_remaining">Sleep timer, %1$s left</string>
+
+    <!-- Transcript -->
+    <string name="transcript">Transcript</string>
+    <string name="transcript_loading">Loading transcript…</string>
+    <string name="transcript_failed">Couldn\'t load the transcript.</string>
+    <string name="transcript_retry">Try again</string>
+    <string name="transcript_untimed">Not synced with playback</string>
+
+    <!-- Per-podcast playback settings -->
+    <string name="action_podcast_settings">Playback settings</string>
+    <string name="podcast_settings_title">Playback settings</string>
+    <string name="podcast_settings_speed">Playback speed</string>
+    <string name="podcast_settings_speed_default">App speed</string>
+    <string name="podcast_settings_speed_default_summary">Uses the speed you last chose</string>
+    <string name="podcast_settings_intro">Skip intro</string>
+    <string name="podcast_settings_outro">Skip outro</string>
+    <string name="podcast_settings_skip_off">Off</string>
+    <string name="podcast_settings_skip_value">First %1$d seconds</string>
+    <string name="podcast_settings_outro_value">Last %1$d seconds</string>
+    <string name="podcast_settings_reverse_summary">Plays older episodes next, for series dated in reverse</string>
+
+    <!-- Settings: playback -->
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_skip_silence_title">Skip silence</string>
+    <string name="settings_skip_silence_summary">Trims silent pauses so episodes finish sooner</string>
+    <string name="settings_volume_boost_title">Volume boost</string>
+    <string name="settings_volume_boost_summary">Makes quiet episodes louder</string>
+    <string name="settings_sleep_shake_title">Shake to restart sleep timer</string>
+    <string name="settings_sleep_shake_summary">Shake your phone while the timer runs to start it over</string>
+
+    <!-- Settings: OPML -->
+    <string name="settings_opml_export_title">Export subscriptions (OPML)</string>
+    <string name="settings_opml_export_summary">A list of your podcasts that other podcast apps can import</string>
+    <string name="settings_opml_import_title">Import subscriptions (OPML)</string>
+    <string name="settings_opml_import_summary">Subscribe to the podcasts in an OPML file from another app</string>
+    <string name="opml_exported">Subscriptions exported</string>
+    <string name="opml_export_failed">Couldn\'t export your subscriptions</string>
+    <string name="opml_import_failed">That file isn\'t an OPML subscription list</string>
+    <string name="opml_import_read_failed">Couldn\'t read that file</string>
+    <string name="opml_import_empty">No podcasts found in that file</string>
+    <plurals name="opml_imported">
+        <item quantity="one">Added %1$d podcast. Fetching episodes…</item>
+        <item quantity="other">Added %1$d podcasts. Fetching episodes…</item>
+    </plurals>
+    <string name="opml_imported_none">You\'re already subscribed to all of them</string>
 </resources>

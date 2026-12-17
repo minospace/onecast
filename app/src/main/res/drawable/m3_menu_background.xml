@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme: menu surface, surface-container with corner-extra-small (4dp) and 8dp above
+     and below the items. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="@color/m3_surface_container" />
+    <padding android:top="8dp" android:bottom="8dp" />
+</shape>

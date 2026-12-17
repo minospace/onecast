@@ -1,5 +1,9 @@
 package be.miro.onecast.ui.player
 
+import be.miro.onecast.ui.ExpressiveTheme
+import be.miro.onecast.data.AppSettings
+import androidx.core.content.ContextCompat
+import be.miro.onecast.ui.DialogBuilder
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -14,9 +18,7 @@ import android.transition.ChangeTransform
 import android.transition.Slide
 import android.transition.TransitionSet
 import android.view.Gravity
-import android.graphics.Outline
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.SeekBar
@@ -28,7 +30,9 @@ import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -38,6 +42,7 @@ import be.miro.onecast.data.Chapter
 import be.miro.onecast.data.indexAt
 import be.miro.onecast.databinding.ActivityPlayerBinding
 import be.miro.onecast.playback.MediaItems
+import be.miro.onecast.playback.SleepTimer
 import be.miro.onecast.playback.VideoMode
 import be.miro.onecast.ui.Format
 import be.miro.onecast.ui.MediaActivity
@@ -65,6 +70,9 @@ class PlayerActivity : MediaActivity() {
     private lateinit var sheet: PlayerSheet
     private var notesEpisodeId: Long? = null
 
+    /** The loaded episode, when it has a transcript to open (read with the notes). */
+    private var transcriptEpisodeId: Long? = null
+
     private var chapters: List<Chapter> = emptyList()
     private var chaptersEpisodeId: Long? = null
     private var currentChapterIndex = -1
@@ -79,6 +87,11 @@ class PlayerActivity : MediaActivity() {
     private val hideScrubThumb = Runnable {
         if (!Material3.isActive(this)) binding.playerSeekbar.thumb?.alpha = 0
     }
+
+    /** The cover shape and wavy-progress settings as last applied ([applyNowPlayingStyle]). */
+    private var appliedStyle: String? = null
+    private var defaultTrack: Drawable? = null
+    private var wavy: WavyProgress? = null
 
     /** What the play button last showed, so the M3 shape morph only runs on a change. */
     private var shownPlaying: Boolean? = null
@@ -104,11 +117,25 @@ class PlayerActivity : MediaActivity() {
         binding.playerMarkPlayed.setOnClickListener { markPlayed() }
         binding.playerChapter.setOnClickListener { showChapterPicker() }
         binding.playerVideoToggle.setOnClickListener { toggleVideo() }
+        binding.playerSleepTimer.setOnClickListener { showSleepTimerPicker() }
+        // Tabular digits: the countdown changes every second and shouldn't jiggle the chip row.
+        binding.playerSleepTimer.fontFeatureSettings = "tnum"
+        binding.playerTranscript.setOnClickListener {
+            transcriptEpisodeId?.let { TranscriptSheet.show(this, it) }
+        }
+        // The service counts the timer down (and ends it); the chip shows where it's at.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SleepTimer.state.collect { renderSleepTimer(it) }
+            }
+        }
         // Material 3 theme: connected button groups (pressing one widens it, its neighbours make room).
         Material3.buttonGroup(binding.playerSkipBack, binding.playerPlayPause, binding.playerSkipForward)
         Material3.buttonGroup(binding.playerSpeed, binding.playerMarkPlayed)
 
         Material3.styleSlider(binding.playerSeekbar)
+        defaultTrack = binding.playerSeekbar.progressDrawable
+        applyNowPlayingStyle()
         binding.playerSeekbar.thumb = binding.playerSeekbar.thumb?.mutate()
         binding.playerSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -135,6 +162,60 @@ class PlayerActivity : MediaActivity() {
 
         playerConnection.onUpdate = { render() }
     }
+
+    override fun onResume() {
+        super.onResume()
+        applyNowPlayingStyle()
+    }
+
+    /**
+     * The settings' cover shape (Settings → "Now playing cover shape") and wavy progress bar. The
+     * artwork is shaped by clipping the view itself, not the bitmap: a bitmap rounded before
+     * `centerCrop` scales it loses its corners off-axis, letting the grey placeholder background
+     * show around the picture, while the view keeps image, placeholder and elevation shadow on the
+     * exact same shape. The wavy bar replaces only the seek bar's track; its handle is untouched.
+     */
+    private fun applyNowPlayingStyle() {
+        val settings = AppSettings.create(this)
+        val signature = settings.coverShape + "|" + settings.wavyProgress
+        if (signature == appliedStyle) return
+        appliedStyle = signature
+        CoverShapes.apply(
+            binding.playerArt,
+            CoverShapes.resolve(settings.coverShape),
+            DesignTokens.radiusArtworkLarge(this),
+        )
+        val seekBar = binding.playerSeekbar
+        if (settings.wavyProgress) {
+            val track = if (Material3.isActive(this)) {
+                // M3 wavy indicator: active wave, a 6dp gap either side of the handle, straight
+                // secondary-container track with a stop dot.
+                LinearWavyDrawable(
+                    this,
+                    ExpressiveTheme.accent(this),
+                    ContextCompat.getColor(this, R.color.m3_secondary_container),
+                    thicknessDp = 4f, amplitudeDp = 3f, wavelengthDp = 40f,
+                    gapDp = 8f, stopIndicator = true,
+                )
+            } else {
+                LinearWavyDrawable(
+                    this,
+                    ExpressiveTheme.accent(this),
+                    DesignTokens.color(this, R.attr.appTrack),
+                    thicknessDp = 4f, amplitudeDp = 3f, wavelengthDp = 40f,
+                )
+            }
+            seekBar.progressDrawable = asProgressLayer(track)
+            wavy = track
+            shownWave = null
+        } else {
+            seekBar.progressDrawable = defaultTrack
+            wavy = null
+        }
+    }
+
+    /** What the wave was last told, so it's only told about a change. */
+    private var shownWave: Boolean? = null
 
     /** Show the seekbar's scrub thumb and cancel any pending auto-hide. */
     private fun showScrubThumb() {
@@ -210,27 +291,10 @@ class PlayerActivity : MediaActivity() {
      * to put them away or dismiss the player — to [PlayerSheet]. Back closes the notes before it
      * closes the player, so the artwork is back in place for the shared-element return transition.
      */
-    /**
-     * Round the artwork by clipping the view itself, not the bitmap: a bitmap rounded before
-     * `centerCrop` scales it loses its corners off-axis, letting the grey placeholder background
-     * show around the picture. Clipping to the outline keeps image, placeholder and the elevation
-     * shadow on the exact same shape.
-     */
-    private fun clipArtToRoundedOutline() {
-        val radius = DesignTokens.radiusArtworkLarge(this)
-        binding.playerArt.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, radius)
-            }
-        }
-        binding.playerArt.clipToOutline = true
-    }
-
     private fun setupSheet(fresh: Boolean) {
         // Where the mini-player's artwork was when it opened this screen. Not after a recreate: a
         // rotation (say) has moved it since.
         val miniArt = intent.sourceBounds?.takeIf { fresh }
-        clipArtToRoundedOutline()
         sheet = PlayerSheet(binding, ArtFlight(binding.playerArt, miniArt)) {
             finish()
             overridePendingTransition(0, 0)
@@ -264,9 +328,14 @@ class PlayerActivity : MediaActivity() {
         // Reflect the *intent* (playWhenReady), not isPlaying: during buffering isPlaying is still
         // false, so an isPlaying-driven icon stays on "play" after a tap and looks unresponsive,
         // prompting repeated taps. playWhenReady flips to "pause" the moment the tap registers.
-        binding.playerPlayPause.setImageResource(
+        binding.playerPlayIcon.setImageResource(
             if (controller.playWhenReady) R.drawable.ic_pause_rounded else R.drawable.ic_play_rounded,
         )
+        binding.playerPlayLabel.setText(if (controller.playWhenReady) R.string.action_pause else R.string.action_play)
+        if (shownWave != controller.playWhenReady) {
+            wavy?.setPlaying(controller.playWhenReady)
+            shownWave = controller.playWhenReady
+        }
         if (shownPlaying != controller.playWhenReady) {
             Material3.morphPlayButton(binding.playerPlayPause, controller.playWhenReady, animate = shownPlaying != null)
             shownPlaying = controller.playWhenReady
@@ -335,11 +404,17 @@ class PlayerActivity : MediaActivity() {
         binding.playerInfoScroll.scrollTo(0, 0)
         binding.playerInfoMeta.text = ""
         binding.playerInfoDescription.setText(R.string.episode_notes_empty)
+        transcriptEpisodeId = null
+        binding.playerTranscript.visibility = View.GONE
         if (episodeId == null) return
         lifecycleScope.launch {
             val episode = repository.getEpisode(episodeId)
             // The user may have skipped to another episode while this was loading.
             if (notesEpisodeId != episodeId || episode == null) return@launch
+            if (episode.transcriptUrl != null) {
+                transcriptEpisodeId = episodeId
+                binding.playerTranscript.visibility = View.VISIBLE
+            }
             binding.playerInfoMeta.text = listOf(
                 Format.relativeDate(episode.pubDate),
                 Format.durationLabel(episode.durationMs),
@@ -549,7 +624,7 @@ class PlayerActivity : MediaActivity() {
         val recycler = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@PlayerActivity)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DialogBuilder(this)
             .setTitle(R.string.chapters)
             .setView(recycler)
             .setNegativeButton(R.string.close, null)
@@ -565,6 +640,57 @@ class PlayerActivity : MediaActivity() {
         dialog.show()
         // Open scrolled to the chapter that's playing.
         currentChapterIndex.takeIf { it >= 0 }?.let { recycler.scrollToPosition(it) }
+    }
+
+    // ── Sleep timer ────────────────────────────────────────────────────────
+
+    private fun renderSleepTimer(state: SleepTimer.State?) {
+        val chip = binding.playerSleepTimer
+        chip.text = when (state?.mode) {
+            null -> getString(R.string.sleep_timer)
+            is SleepTimer.Mode.Duration -> Format.clock(state.remainingMs)
+            SleepTimer.Mode.EndOfEpisode -> getString(R.string.sleep_timer_end_of_episode)
+            is SleepTimer.Mode.EndOfChapter -> getString(R.string.sleep_timer_end_of_chapter)
+        }
+        // "12:34" alone is a clock to a screen reader; say what it counts down to.
+        chip.contentDescription = when (state?.mode) {
+            is SleepTimer.Mode.Duration -> getString(R.string.sleep_timer_remaining, Format.clock(state.remainingMs))
+            null -> null
+            else -> getString(R.string.sleep_timer) + ", " + chip.text
+        }
+    }
+
+    private fun showSleepTimerPicker() {
+        val controller = playerConnection.controller
+        val episodeId = MediaItems.episodeId(controller?.currentMediaItem)
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        if (SleepTimer.isActive) {
+            options += getString(R.string.sleep_timer_off) to { SleepTimer.cancel() }
+        }
+        for (minutes in SLEEP_MINUTES) {
+            options += getString(R.string.sleep_timer_minutes, minutes) to {
+                SleepTimer.start(SleepTimer.Mode.Duration(minutes * 60_000L))
+            }
+        }
+        // The end of the playing chapter is where the next one starts; in the last chapter that's
+        // simply the end of the episode.
+        val nextChapter = chapters.getOrNull(currentChapterIndex + 1)
+        if (episodeId != null && currentChapterIndex >= 0) {
+            options += getString(R.string.sleep_timer_end_of_chapter) to {
+                SleepTimer.start(
+                    if (nextChapter != null) SleepTimer.Mode.EndOfChapter(episodeId, nextChapter.startMs)
+                    else SleepTimer.Mode.EndOfEpisode,
+                )
+            }
+        }
+        if (episodeId != null) {
+            options += getString(R.string.sleep_timer_end_of_episode) to { SleepTimer.start(SleepTimer.Mode.EndOfEpisode) }
+        }
+        DialogBuilder(this)
+            .setTitle(R.string.sleep_timer)
+            .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun cycleSpeed() {
@@ -598,5 +724,7 @@ class PlayerActivity : MediaActivity() {
     private companion object {
         /** Decode size for the artwork used only to pick the background tint. */
         const val PALETTE_SIZE_PX = 128
+
+        val SLEEP_MINUTES = listOf(5, 10, 15, 30, 45, 60, 90)
     }
 }

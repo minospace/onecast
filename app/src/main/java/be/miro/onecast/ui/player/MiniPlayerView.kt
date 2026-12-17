@@ -21,9 +21,8 @@ import androidx.core.graphics.ColorUtils
 import be.miro.onecast.ui.ExpressiveTheme
 import be.miro.onecast.ui.Material3
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.CircleCrop
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import be.miro.onecast.ui.DesignTokens
+import be.miro.onecast.data.AppSettings
 
 /** Persistent bottom mini-player; shows the currently loaded episode and a play/pause toggle. */
 class MiniPlayerView @JvmOverloads constructor(
@@ -42,7 +41,10 @@ class MiniPlayerView @JvmOverloads constructor(
 
     /** Material 3 theme: a pill on primary-container, round artwork ringed by the progress. */
     private val material3 = Material3.isActive(context)
-    private var ring: Material3.ProgressRingDrawable? = null
+
+    /** The cover shape and wavy-progress settings as last applied ([applyStyle]), and the wave. */
+    private var appliedStyle: String? = null
+    private var wavy: WavyProgress? = null
 
     /** The artwork view, exposed so the host can use it as a shared element into the full player. */
     val artView: ImageView get() = art
@@ -93,18 +95,59 @@ class MiniPlayerView @JvmOverloads constructor(
             height = dp(56)
         }
         frame.setPadding(dp(6), dp(6), dp(6), dp(6))
-        ring = Material3.ProgressRingDrawable(
-            context,
-            ColorUtils.setAlphaComponent(onContainer, 0x33),
-            ExpressiveTheme.accent(context),
-        ).also { frame.background = it }
-        // Clip the view, not just the bitmap, so the placeholder is round too.
-        art.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setOval(0, 0, view.width, view.height)
+    }
+
+    /**
+     * The settings' cover shape and wavy progress (re-checked on every refresh, so a change in
+     * Settings shows on return). The artwork is shaped by clipping the view, not the bitmap, so the
+     * placeholder takes the shape too. Under M3 the progress ring around it follows the same shape;
+     * in One UI the bar under the card turns wavy.
+     */
+    private fun applyStyle() {
+        val settings = AppSettings.create(context)
+        val signature = settings.coverShape + "|" + settings.wavyProgress
+        if (signature == appliedStyle) return
+        appliedStyle = signature
+        val shape = CoverShapes.resolve(settings.coverShape, if (material3) CoverShape.CIRCLE else null)
+        // Concentric with the card: its 18dp radius (radius-md) minus the 6dp padding leaves the
+        // 12dp thumbnail radius (radius-sm), which also matches the placeholder drawable.
+        CoverShapes.apply(art, shape, DesignTokens.radiusSm(context))
+        val density = resources.displayMetrics.density
+        if (material3) {
+            val onContainer = ContextCompat.getColor(context, R.color.m3_on_primary_container)
+            val ring = OutlineProgressDrawable(
+                context,
+                ColorUtils.setAlphaComponent(onContainer, 0x33),
+                ExpressiveTheme.accent(context),
+                shape,
+                settings.wavyProgress,
+            )
+            findViewById<FrameLayout>(R.id.mini_art_frame).background = ring
+            wavy = ring.takeIf { settings.wavyProgress }
+        } else if (settings.wavyProgress) {
+            val bar = LinearWavyDrawable(
+                context,
+                ExpressiveTheme.accent(context),
+                DesignTokens.color(context, R.attr.appTrack),
+                thicknessDp = 4f,
+                amplitudeDp = 2f,
+                wavelengthDp = 24f,
+            )
+            progress.progressDrawable = asProgressLayer(bar)
+            // Room for the wave, with the bar's centre line where the straight one's was.
+            progress.layoutParams = (progress.layoutParams as MarginLayoutParams).apply {
+                height = (8 * density).toInt()
+                topMargin = (8 * density).toInt()
             }
+            wavy = bar
+        } else {
+            progress.progressDrawable = ContextCompat.getDrawable(context, R.drawable.mini_progress)
+            progress.layoutParams = (progress.layoutParams as MarginLayoutParams).apply {
+                height = (4 * density).toInt()
+                topMargin = (10 * density).toInt()
+            }
+            wavy = null
         }
-        art.clipToOutline = true
     }
 
     private var spaceTarget: View? = null
@@ -168,6 +211,8 @@ class MiniPlayerView @JvmOverloads constructor(
                 .setInterpolator(PathInterpolator(0.22f, 0.25f, 0f, 1f))
                 .start()
         }
+        applyStyle()
+        wavy?.setPlaying(c.playWhenReady)
         val md = c.mediaMetadata
         title.text = md.title ?: ""
         subtitle.text = md.artist ?: ""
@@ -183,17 +228,16 @@ class MiniPlayerView @JvmOverloads constructor(
         // in the media item so the bar shows the saved position instead of snapping to the start.
         val duration = c.duration.takeIf { it > 0 } ?: MediaItems.durationMs(item)
         progress.progress = if (duration > 0) ((c.currentPosition * 1000) / duration).toInt() else 0
-        ring?.level = progress.progress * 10
+        (findViewById<FrameLayout>(R.id.mini_art_frame).background as? OutlineProgressDrawable)
+            ?.level = progress.progress * 10
         // refresh() runs on every player tick (~2x/sec); only reload artwork when it changes.
         val artworkUri = md.artworkUri?.toString()
         if (artworkUri != loadedArtworkUri) {
             loadedArtworkUri = artworkUri
-            // Concentric with the card: its 18dp radius (radius-md) minus the 6dp padding leaves the
-            // 12dp thumbnail radius (radius-sm), which also matches the placeholder drawable.
-            val artRadius = DesignTokens.radiusSm(context).toInt()
+            // Square: the view itself is clipped to the cover shape (applyStyle).
             Glide.with(art)
                 .load(md.artworkUri)
-                .transform(CenterCrop(), if (material3) CircleCrop() else RoundedCorners(artRadius))
+                .transform(CenterCrop())
                 .placeholder(R.drawable.bg_art_placeholder)
                 .into(art)
         }
