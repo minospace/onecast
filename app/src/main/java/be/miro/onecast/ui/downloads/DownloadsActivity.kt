@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.downloads
 
+import be.miro.onecast.ui.showMessage
 import be.miro.onecast.ui.DialogBuilder
 import android.content.Context
 import android.content.Intent
@@ -7,7 +8,6 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
@@ -198,7 +198,7 @@ class DownloadsActivity : MediaActivity() {
             .showDestructive()
     }
 
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun toast(message: String) = showMessage(this, message)
 
     companion object {
         fun start(context: Context) {

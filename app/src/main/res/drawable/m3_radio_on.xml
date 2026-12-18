@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 radio, selected: primary ring around a 10dp primary dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:name="ring"
+        android:pathData="M10,1 A9,9 0 1,1 9.99,1 Z"
+        android:strokeWidth="2"
+        android:strokeColor="@color/m3_primary" />
+    <group
+        android:name="dot"
+        android:pivotX="10"
+        android:pivotY="10">
+        <path
+            android:pathData="M10,5 A5,5 0 1,1 9.99,5 Z"
+            android:fillColor="@color/m3_primary" />
+    </group>
+</vector>

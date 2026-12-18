@@ -22,7 +22,19 @@ import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.SeekBar
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.content.res.ColorStateList
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.appcompat.widget.Toolbar
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.CollapsingToolbarLayout
+import dev.oneuiproject.oneui.layout.ToolbarLayout
+import com.google.android.material.snackbar.Snackbar
 import androidx.annotation.ColorInt
 import androidx.core.content.ContextCompat
 import be.miro.onecast.R
@@ -76,13 +88,120 @@ object Material3 {
      */
     fun decorate(activity: Activity) {
         if (!isActive(activity)) return
+        decorateTree(activity.window.decorView)
+    }
+
+    /**
+     * [decorate] for views inflated after onStart (a sheet's content): the press motion on M3
+     * buttons, the M3 loading indicator in place of spinners, M3 text-field labels.
+     */
+    fun decorateTree(root: View) {
+        if (!isActive(root.context)) return
         fun walk(view: View) {
             if (Material3Motion.motionOf(view) == null && Material3Motion.shapeOf(view) != null) {
                 Material3Motion.attach(view)
             }
+            if (view is ProgressBar && view !is SeekBar && view.isIndeterminate) styleLoading(view)
+            if (view is SwipeRefreshLayout) styleRefresh(view)
+            if (view is android.widget.EditText) M3TextField.attach(view)
             if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
         }
-        walk(activity.window.decorView)
+        walk(root)
+    }
+
+    /** The M3 loading indicator (a morphing shape) in place of the spinner of indeterminate [bar]. */
+    fun styleLoading(bar: ProgressBar) {
+        val context = bar.context
+        if (!isActive(context) || bar.indeterminateDrawable is LoadingIndicatorDrawable) return
+        bar.indeterminateDrawable = LoadingIndicatorDrawable(context, ExpressiveTheme.accent(context))
+    }
+
+    /**
+     * Pull-to-refresh with the M3 loading indicator: the contained one (on-primary-container on a
+     * primary-container disc) instead of SESL's dots. SESL's layout keeps doing the work — the pull,
+     * the trigger, the disc's travel and scale — and only the picture on the disc changes. Its own
+     * progress drawable still gets every update, so it's kept as the source of the indicator's
+     * pose: its invalidations redraw the disc (so the shape turns with the pull) and its alpha fades
+     * the shape in with the disc.
+     */
+    fun styleRefresh(layout: SwipeRefreshLayout) {
+        val context = layout.context
+        if (!isActive(context)) return
+        val circle = (0 until layout.childCount).map { layout.getChildAt(it) }
+            .firstOrNull { it is ImageView } as? ImageView ?: return
+        if (circle.drawable is LoadingIndicatorDrawable) return
+        layout.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(context, R.color.m3_primary_container))
+        val indicator = LoadingIndicatorDrawable(context, ContextCompat.getColor(context, R.color.m3_on_primary_container))
+        val sesl = runCatching {
+            SwipeRefreshLayout::class.java.getDeclaredField("mProgress").apply { isAccessible = true }.get(layout) as? Drawable
+        }.getOrNull()
+        indicator.onDisc = true
+        circle.setImageDrawable(indicator)
+        indicator.follow = { layout.isRefreshing }
+        indicator.pull = {
+            val travel = (layout.progressViewEndOffset - layout.progressViewStartOffset).coerceAtLeast(1)
+            (circle.top - layout.progressViewStartOffset) / travel.toFloat()
+        }
+        if (sesl != null) {
+            indicator.alphaSource = { if (layout.isRefreshing) 255 else sesl.alpha }
+            // Drawables hold their callback weakly: keep it alive with the view.
+            val forward = object : Drawable.Callback {
+                override fun invalidateDrawable(who: Drawable) = circle.invalidate()
+                override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) = Unit
+                override fun unscheduleDrawable(who: Drawable, what: Runnable) = Unit
+            }
+            circle.setTag(R.id.m3_refresh_callback, forward)
+            sesl.callback = forward
+        }
+    }
+
+    /**
+     * The M3 snackbar: `inverse-surface` with 4dp corners at elevation 3, body-medium text in
+     * `inverse-on-surface` and the action in `inverse-primary`, spanning the screen less its
+     * margins. Restyles SESL's own (its rounded, translucent One UI pill) in place.
+     */
+    fun styleSnackbar(bar: Snackbar) {
+        val context = bar.context
+        if (!isActive(context)) return
+        val content = bar.view.findViewById<ViewGroup>(com.google.android.material.R.id.snackbar_layout) ?: return
+        fun px(v: Float) = dp(context, v).toInt()
+        bar.view.background = ColorDrawable(0)
+        content.background = GradientDrawable().apply {
+            cornerRadius = dp(context, 4f)
+            setColor(ContextCompat.getColor(context, R.color.m3_inverse_surface))
+        }
+        content.elevation = dp(context, 6f)
+        content.minimumHeight = px(48f)
+        (content.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.marginStart = px(12f)
+            lp.marginEnd = px(12f)
+            content.layoutParams = lp
+        }
+        content.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
+            setTextColor(ContextCompat.getColor(context, R.color.m3_inverse_on_surface))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setPaddingRelative(px(16f), px(14f), px(8f), px(14f))
+        }
+        content.findViewById<TextView>(com.google.android.material.R.id.snackbar_action)?.apply {
+            setTextColor(ContextCompat.getColor(context, R.color.m3_inverse_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            isAllCaps = false
+            minHeight = px(40f)
+            setPaddingRelative(px(12f), 0, px(12f), 0)
+            background = RippleDrawable(
+                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.m3_inverse_primary) and 0x29FFFFFF),
+                null,
+                GradientDrawable().apply { cornerRadius = dp(context, 20f); setColor(0xFFFFFFFF.toInt()) },
+            )
+            (layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.marginEnd = px(8f)
+                lp.height = px(40f)
+                layoutParams = lp
+            }
+        }
     }
 
     /**
@@ -96,17 +215,62 @@ object Material3 {
     }
 
     /**
-     * The large top app bar: M3 starts its title at the leading edge, where SESL centres it. The
-     * title view is SESL's own (created by its collapsing toolbar), so this re-aligns it in place
+     * The M3 large top app bar, made from SESL's expanded one: 152dp tall instead of SESL's ~40% of
+     * the screen, the toolbar row (navigation, actions) along the top instead of the bottom, and the
+     * headline-medium title under it, at the leading edge and the bottom of the bar, where SESL
+     * centres a much larger title above the toolbar. SESL still does the collapsing — the title
+     * scrolls up under the pinned toolbar row and fades, and the row's own small title fades in.
+     * Its views are its own (created by its collapsing toolbar), so this re-arranges them in place
      * once the screen's views exist (called from onStart for every activity, see OnecastApp).
      */
     fun styleAppBar(activity: Activity) {
         if (!isActive(activity)) return
         val title = activity.findViewById<TextView>(com.google.android.material.R.id.collapsing_appbar_extended_title) ?: return
-        val inset = dp(activity, 24f).toInt()
-        title.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        title.setPaddingRelative(inset, title.paddingTop, inset, title.paddingBottom)
-        (title.parent as? LinearLayout)?.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        fun px(v: Float) = dp(activity, v).toInt()
+        title.gravity = Gravity.START or Gravity.BOTTOM
+        title.setPaddingRelative(px(16f), 0, px(16f), 0)
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+        title.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        val titleLayout = title.parent as? LinearLayout ?: return
+        titleLayout.gravity = Gravity.START or Gravity.BOTTOM
+        (titleLayout.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (lp.gravity != Gravity.BOTTOM) {
+                lp.gravity = Gravity.BOTTOM
+                titleLayout.layoutParams = lp
+            }
+        }
+        (titleLayout.parent as? LinearLayout)?.let { parent ->
+            parent.gravity = Gravity.START or Gravity.BOTTOM
+            parent.setPadding(0, 0, 0, px(12f))
+        }
+        val collapsing = generateSequence(titleLayout.parent) { it.parent }
+            .firstOrNull { it is CollapsingToolbarLayout } as? CollapsingToolbarLayout ?: return
+        var toolbar: Toolbar? = null
+        for (i in 0 until collapsing.childCount) {
+            val child = collapsing.getChildAt(i)
+            if (child !is Toolbar) continue
+            toolbar = child
+            val lp = child.layoutParams as? FrameLayout.LayoutParams ?: continue
+            if (lp.gravity != Gravity.TOP) {
+                lp.gravity = Gravity.TOP
+                child.layoutParams = lp
+            }
+        }
+        val appBar = collapsing.parent as? AppBarLayout ?: return
+        val layout = generateSequence(appBar.parent) { it.parent }.firstOrNull { it is ToolbarLayout } as? ToolbarLayout
+        if (appBar.getTag(R.id.m3_app_bar) != null) return
+        appBar.setTag(R.id.m3_app_bar, true)
+        // The toolbar row plus the 88dp title area (152dp with M3's 64dp row). ToolbarLayout sets
+        // SESL's own height again whenever it refreshes (on attach, on configuration changes), so
+        // this is re-asserted after every layout of the bar, while the bar is the expanding kind.
+        val keepHeight = Runnable {
+            if (layout?.isExpandable == false) return@Runnable
+            val row = toolbar?.height?.takeIf { it > 0 } ?: px(64f)
+            val target = row + px(88f)
+            if (appBar.layoutParams?.height != target) appBar.seslSetCustomHeight(target)
+        }
+        keepHeight.run()
+        appBar.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post(keepHeight) }
     }
 
     /**

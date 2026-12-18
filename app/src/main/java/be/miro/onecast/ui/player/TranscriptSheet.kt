@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.player
 
+import be.miro.onecast.ui.Material3
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -62,6 +63,8 @@ class TranscriptSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // M3 loading indicator, fields and press motion for views inflated after onStart.
+        Material3.decorateTree(view)
         if (AmoledTheme.isActive(requireContext())) {
             view.background?.mutate()?.setTint(Color.BLACK)
             dialog?.window?.navigationBarColor = Color.BLACK

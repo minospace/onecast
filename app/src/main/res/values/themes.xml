@@ -37,6 +37,7 @@
         <item name="onecastTextFieldStyle">@style/Onecast.TextField</item>
         <item name="onecastSearchBarStyle">@style/Onecast.SearchBar</item>
         <item name="onecastLinearProgressStyle">?android:attr/progressBarStyleHorizontal</item>
+        <item name="onecastHeadlineStyle">@style/Onecast.Text.Headline</item>
         <item name="onecastSliderStyle">@style/Onecast.Slider</item>
         <item name="onecastPlayerPlayStyle">@style/Onecast.Player.Play</item>
         <item name="onecastPlayerSkipStyle">@style/Onecast.Player.Skip</item>
@@ -135,6 +136,7 @@
         <item name="onecastTextFieldStyle">@style/Onecast.Material3.TextField</item>
         <item name="onecastSearchBarStyle">@style/Onecast.Material3.SearchBar</item>
         <item name="onecastLinearProgressStyle">@style/Onecast.Material3.LinearProgress</item>
+        <item name="onecastHeadlineStyle">@style/Onecast.Material3.Text.Headline</item>
         <item name="onecastSliderStyle">@style/Onecast.Material3.Slider</item>
         <item name="onecastPlayerPlayStyle">@style/Onecast.Material3.Player.Play</item>
         <item name="onecastPlayerSkipStyle">@style/Onecast.Material3.Player.Skip</item>

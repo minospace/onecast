@@ -1,12 +1,12 @@
 package be.miro.onecast.ui
 
+import java.lang.ref.WeakReference
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -31,8 +31,10 @@ import be.miro.onecast.data.OpmlManager
 import be.miro.onecast.opml
 import be.miro.onecast.databinding.ActivitySettingsBinding
 import be.miro.onecast.podcastRepository
+import be.miro.onecast.update.AppUpdate
 import be.miro.onecast.update.UpdateInstaller
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,9 +45,6 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private var amoledApplied = false
-
-    /** Registered up front: it waits on the "Install unknown apps" screen to come back. */
-    val updatePrompt = UpdatePrompt(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,10 +129,8 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            findPreference<Preference>(KEY_APP_VERSION)?.summary = versionSummary()
-
-            findPreference<Preference>(KEY_UPDATE_CHECK)?.setOnPreferenceClickListener {
-                checkForUpdate()
+            findPreference<Preference>(KEY_SOFTWARE_UPDATE)?.setOnPreferenceClickListener {
+                UpdateActivity.open(requireContext())
                 true
             }
 
@@ -158,48 +155,15 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        private var checkingForUpdate = false
-
-        private fun checkForUpdate() {
-            if (checkingForUpdate) return
-            if (requireContext().appUpdates.installer.status.value !is UpdateInstaller.Status.Idle) return
-            checkingForUpdate = true
-            renderUpdateRow(UpdateInstaller.Status.Idle)
-            // The fragment's scope: a check is quick, and its answer is only useful on this screen.
-            lifecycleScope.launch {
-                val result = try {
-                    Result.success(requireContext().appUpdates.check())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Result.failure(e)
-                } finally {
-                    checkingForUpdate = false
-                }
-                renderUpdateRow(currentUpdateStatus())
-                val update = result.getOrElse {
-                    Toast.makeText(requireContext(), R.string.update_check_failed, Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-                if (update == null) {
-                    Toast.makeText(requireContext(), R.string.update_up_to_date, Toast.LENGTH_SHORT).show()
-                } else {
-                    (activity as? SettingsActivity)?.updatePrompt?.show(update)
-                }
-            }
-        }
-
-        private fun currentUpdateStatus() = requireContext().appUpdates.installer.status.value
-
-        /** The "Check for updates" row doubles as the download's progress while one is running. */
-        private fun renderUpdateRow(status: UpdateInstaller.Status) {
-            val pref = findPreference<Preference>(KEY_UPDATE_CHECK) ?: return
+        /** "Software update" says the installed version, or the newer one / its download. */
+        private fun renderUpdateRow(update: AppUpdate?, status: UpdateInstaller.Status) {
+            val pref = findPreference<Preference>(KEY_SOFTWARE_UPDATE) ?: return
             pref.summary = when {
                 status is UpdateInstaller.Status.Downloading -> status.percent
                     ?.let { getString(R.string.settings_update_downloading, it) }
                     ?: getString(R.string.settings_update_downloading_indeterminate)
-                checkingForUpdate -> getString(R.string.settings_update_checking)
-                else -> getString(R.string.settings_update_check_summary)
+                update != null -> getString(R.string.settings_software_update_summary_available, update.versionName)
+                else -> versionSummary()
             }
         }
 
@@ -207,6 +171,8 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun runExport(uri: Uri) {
             val app = requireContext().applicationContext as OnecastApp
+            // Report on the screen if it's still open, else as a toast.
+            val host = WeakReference(requireActivity())
             app.appScope.launch {
                 val message = try {
                     app.backups.export(app.contentResolver, uri)
@@ -216,7 +182,7 @@ class SettingsActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     app.getString(R.string.backup_export_failed)
                 }
-                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                showMessage(host.get() ?: app, message)
             }
         }
 
@@ -231,6 +197,8 @@ class SettingsActivity : AppCompatActivity() {
 
         private fun runImport(uri: Uri) {
             val app = requireContext().applicationContext as OnecastApp
+            // Report on the screen if it's still open, else as a toast.
+            val host = WeakReference(requireActivity())
             app.appScope.launch {
                 val message = try {
                     val result = app.backups.import(app.contentResolver, uri)
@@ -251,12 +219,14 @@ class SettingsActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     app.getString(R.string.backup_import_read_failed)
                 }
-                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                showMessage(host.get() ?: app, message, long = true)
             }
         }
 
         private fun runOpmlExport(uri: Uri) {
             val app = requireContext().applicationContext as OnecastApp
+            // Report on the screen if it's still open, else as a toast.
+            val host = WeakReference(requireActivity())
             app.appScope.launch {
                 val message = try {
                     app.opml.export(app.contentResolver, uri)
@@ -266,13 +236,15 @@ class SettingsActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     app.getString(R.string.opml_export_failed)
                 }
-                Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                showMessage(host.get() ?: app, message)
             }
         }
 
         /** No confirmation: an OPML import only ever adds subscriptions, never changes or removes. */
         private fun runOpmlImport(uri: Uri) {
             val app = requireContext().applicationContext as OnecastApp
+            // Report on the screen if it's still open, else as a toast.
+            val host = WeakReference(requireActivity())
             app.appScope.launch {
                 val message = try {
                     val result = app.opml.import(app.contentResolver, uri)
@@ -292,7 +264,7 @@ class SettingsActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     app.getString(R.string.opml_import_read_failed)
                 }
-                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                showMessage(host.get() ?: app, message, long = true)
             }
         }
 
@@ -305,7 +277,9 @@ class SettingsActivity : AppCompatActivity() {
             }
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    requireContext().appUpdates.installer.status.collect(::renderUpdateRow)
+                    val updates = requireContext().appUpdates
+                    updates.available.combine(updates.installer.status) { update, status -> update to status }
+                        .collect { (update, status) -> renderUpdateRow(update, status) }
                 }
             }
         }
@@ -464,8 +438,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         private companion object {
-            const val KEY_APP_VERSION = "app_version"
-            const val KEY_UPDATE_CHECK = "update_check"
+            const val KEY_SOFTWARE_UPDATE = "software_update"
             const val KEY_BACKUP_EXPORT = "backup_export"
             const val KEY_BACKUP_IMPORT = "backup_import"
             const val BACKUP_MIME = "application/json"

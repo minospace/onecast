@@ -122,4 +122,8 @@
          reference like bg_round_gray uses, which would resolve against the launcher's theme) —
          just a neutral scrim that works over either an accent-tinted or a plain surface. -->
     <color name="widget_ripple">#1F000000</color>
+    <!-- Inverse roles: the snackbar. -->
+    <color name="m3_inverse_surface">#FF322F35</color>
+    <color name="m3_inverse_on_surface">#FFF5EFF7</color>
+    <color name="m3_inverse_primary">#FFD0BCFF</color>
 </resources>

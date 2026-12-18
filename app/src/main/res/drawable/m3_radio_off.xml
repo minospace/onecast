@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 radio, unselected: a 20dp ring (2dp, on-surface-variant) in a 40dp target. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:name="ring"
+        android:pathData="M10,1 A9,9 0 1,1 9.99,1 Z"
+        android:strokeWidth="2"
+        android:strokeColor="@color/m3_on_surface_variant" />
+</vector>

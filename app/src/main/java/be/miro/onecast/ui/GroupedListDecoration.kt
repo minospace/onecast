@@ -132,6 +132,46 @@ class GroupedListDecoration(
             )
         }
 
+        /**
+         * Make [rows] one list group outside a list (the options on the Software update screen):
+         * rounded outer corners, the theme's inner corners and row gap, and [dividers] (hairline
+         * views placed between the rows) shown only where the theme uses them.
+         */
+        fun applyGroup(rows: List<View>, dividers: List<View> = emptyList()) {
+            val context = rows.firstOrNull()?.context ?: return
+            val radius = DesignTokens.radiusLg(context)
+            val inner = DesignTokens.listInnerRadius(context)
+            val gap = DesignTokens.listRowGap(context).toInt()
+            val showDividers = DesignTokens.listDividers(context)
+            val ripple = ColorStateList.valueOf(context.themeColor(android.R.attr.colorControlHighlight))
+            rows.forEachIndexed { i, row ->
+                row.background = rowBackground(
+                    AmoledTheme.surface(context),
+                    ripple,
+                    if (i == 0) radius else inner,
+                    if (i == rows.lastIndex) radius else inner,
+                )
+                if (i > 0) (row.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let {
+                    it.topMargin = if (showDividers) 0 else gap
+                    row.layoutParams = it
+                }
+            }
+            // The hairline runs between the rows' side paddings, on the group's surface.
+            val inset = context.resources.getDimensionPixelSize(R.dimen.row_padding_horizontal)
+            dividers.forEach {
+                it.visibility = if (showDividers) View.VISIBLE else View.GONE
+                it.background = android.graphics.drawable.LayerDrawable(
+                    arrayOf(
+                        android.graphics.drawable.ColorDrawable(AmoledTheme.surface(context)),
+                        android.graphics.drawable.InsetDrawable(
+                            android.graphics.drawable.ColorDrawable(DesignTokens.divider(context)),
+                            inset, 0, inset, 0,
+                        ),
+                    ),
+                )
+            }
+        }
+
         /** A row's surface, rounded on the given corners, with a ripple clipped to the same shape. */
         private fun rowBackground(surface: Int, ripple: ColorStateList, top: Float, bottom: Float): RippleDrawable {
             val fill = GradientDrawable().apply {

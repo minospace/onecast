@@ -292,7 +292,7 @@
             android:layout_height="wrap_content"
             android:paddingHorizontal="24dp"
             android:paddingBottom="10dp"
-            style="@style/Onecast.Text.Headline"
+            style="?attr/onecastHeadlineStyle"
             android:text="@string/episode_notes" />
 
         <ScrollView

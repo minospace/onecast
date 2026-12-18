@@ -223,8 +223,15 @@ app/src/main/java/be/miro/onecast/
   - What a style can't do lives in `ui/Material3` (every call a no-op unless the theme is on): the
     M3 Expressive slider (`styleSlider` — custom track/handle drawables on SESL's `SeekBar`, handle
     never auto-hides), the play button's pill ↔ square morph (`morphPlayButton`: pill while paused, rounded square
-    while playing — the M3 toggle's selected shape), the start-aligned
-    large app-bar title (`styleAppBar`) and the **press motion** (`decorate`, plus `buttonGroup` for
+    while playing — the M3 toggle's selected shape), the M3 large app bar (`styleAppBar`: SESL's
+    expanded bar cut to the toolbar row + 88dp, the row moved to the top and a 28sp title at the
+    bottom-start; it re-asserts the height after every layout because `ToolbarLayout.resetAppBar`
+    puts SESL's back), the M3 snackbar (`styleSnackbar`, via `Snackbar.showStyled()` — always show
+    snackbars through it), the **loading indicator** (`LoadingIndicatorDrawable`, a morphing shape:
+    `styleLoading` swaps it into indeterminate ProgressBars, `styleRefresh` onto SESL's
+    pull-to-refresh disc, driven by SESL's own progress drawable), the **filled text field** with a
+    floating label (`M3TextField`, for EditTexts whose style is `?attr/onecastTextFieldStyle`) and
+    the **press motion** (`decorate`, plus `buttonGroup` for
     connected groups). `styleAppBar` and `decorate` run from `onStart` for every activity
     (`OnecastApp`). Home swaps the toolbar "+" for a 64dp pill extended FAB (`add_fab`, lifted above
     the mini-player; `MiniPlayerView.extraSpace` keeps the grid clear). The mini-player becomes a
@@ -262,7 +269,17 @@ app/src/main/java/be/miro/onecast/
     checkable items. Destructive items sit last in their own `<group>` with a divider
     (`MenuCompat.setGroupDividerEnabled`, M3 only; SESL draws that divider dotted). The podcast menu
     drops Refresh under M3 to stay within 7 items (pull-to-refresh does the same).
-  - Not themed: the typeface (stays the device font); snackbars keep their One UI shape (colours follow).
+  - `decorate` (onStart, every activity) walks the screen for all of the above; a sheet's content
+    is inflated later, so sheets call `Material3.decorateTree(view)` from `onViewCreated` — do the
+    same in any new sheet or dialog fragment with spinners, fields or M3 buttons.
+  - Messages: use `showMessage(context, …)` (`ui/Feedback.kt`), never `Toast` directly — under M3 it's
+    a snackbar on the screen (above the FAB / mini-player), otherwise a toast. Pass the activity
+    (a `WeakReference` from app-scoped work); with an application context, or a screen that's
+    closing, it falls back to a toast.
+  - Choice dialogs use `layout/m3_select_dialog*` (via `Onecast.Material3.AlertDialog`) with the
+    animated M3 radio `drawable/m3_radio`; sheet and empty-state titles use
+    `?attr/onecastHeadlineStyle` (title-large under M3).
+  - Not themed: the typeface (stays the device font); SESL still draws the menu group divider dotted.
   - Back-stack screens compare `ExpressiveTheme.signature()` in `onResume` and `recreate()` on change.
 - **Bottom sheets** (`ui/queue/QueueSheet`, the Up Next queue): the SESL Material fork ships
   `BottomSheetDialogFragment`, so use it — there's no One UI sheet in oneui-design. Two things to
@@ -335,6 +352,10 @@ installed app, then the system installer via the FileProvider — the user alway
   `build.sh` produces), comparing the `versionCode` from the name with the installed one. Keep that
   naming when uploading releases, one APK per release, or the app won't see the update.
   Pre-releases count as betas and are only offered with Settings → "Include beta versions".
+- The UI is its own screen, `ui/UpdateActivity` ("Software update", Settings → About; the daily
+  check's snackbar opens it too): installed version, status + last-checked time, one button that
+  checks or installs, what's new in the found version, and the auto-check / beta switches. What a
+  check found is kept in `AppUpdates.available` so the screen and the Settings row agree.
 - Only release-signed builds can update this way; a debug build says so instead of downloading.
 - The daily check's bookkeeping lives in its own `app_updates` prefs file, not `app_settings`, so
   backups don't carry it.

@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.podcast
 
+import be.miro.onecast.ui.Material3
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -43,6 +44,8 @@ class PodcastSettingsSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // M3 loading indicator, fields and press motion for views inflated after onStart.
+        Material3.decorateTree(view)
         if (AmoledTheme.isActive(requireContext())) {
             view.background?.mutate()?.setTint(Color.BLACK)
             dialog?.window?.navigationBarColor = Color.BLACK

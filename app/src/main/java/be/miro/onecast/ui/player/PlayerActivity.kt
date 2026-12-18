@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.player
 
+import be.miro.onecast.ui.showMessage
 import be.miro.onecast.ui.ExpressiveTheme
 import be.miro.onecast.data.AppSettings
 import androidx.core.content.ContextCompat
@@ -22,7 +23,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.SeekBar
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
@@ -440,7 +440,7 @@ class PlayerActivity : MediaActivity() {
         // Without preloading, the picture has to be fetched before it can appear — say so rather
         // than leaving the user looking at a player that seems stuck.
         if (show && !settings.preloadVideo) {
-            Toast.makeText(this, R.string.video_loading, Toast.LENGTH_SHORT).show()
+            showMessage(this, R.string.video_loading)
         }
         render()
     }
@@ -448,7 +448,7 @@ class PlayerActivity : MediaActivity() {
     private fun updateVideo(controller: Player) {
         // The player fell back to audio because the video wouldn't decode — say so, once.
         if (VideoMode.consumeVideoFailure()) {
-            Toast.makeText(this, R.string.video_failed, Toast.LENGTH_LONG).show()
+            showMessage(this, R.string.video_failed, long = true)
         }
         val hasVideo = MediaItems.hasVideo(controller.currentMediaItem)
         binding.playerVideoToggle.visibility = if (hasVideo) View.VISIBLE else View.GONE

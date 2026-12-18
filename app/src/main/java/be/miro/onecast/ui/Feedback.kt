@@ -1,7 +1,9 @@
 package be.miro.onecast.ui
 
+import android.app.Activity
 import android.content.Context
 import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import be.miro.onecast.R
 import com.google.android.material.snackbar.Snackbar
@@ -46,7 +48,36 @@ fun showUndo(root: View, message: CharSequence, anchor: View? = null, undo: () -
     val bar = Snackbar.make(root, message, UNDO_DURATION_MS)
         .setAction(R.string.undo) { undo() }
     if (anchor != null && anchor.isShown && anchor.height > 0) bar.anchorView = anchor
-    bar.show()
+    bar.showStyled()
 }
+
+/** Show this snackbar, as an M3 one under the Material 3 theme ([Material3.styleSnackbar]). */
+fun Snackbar.showStyled() {
+    Material3.styleSnackbar(this)
+    show()
+}
+
+/**
+ * A short message with no action. Under the Material 3 theme it's a snackbar on [context]'s screen
+ * (above the FAB or mini-player when one shows), as M3 has no toasts; otherwise, or when there's no
+ * screen to show it on (an application context, a screen that's closing), a system toast.
+ */
+fun showMessage(context: Context, message: CharSequence, long: Boolean = false) {
+    val activity = context as? Activity
+    val root = activity?.takeIf { Material3.isActive(it) && !it.isFinishing && !it.isDestroyed }
+        ?.findViewById<View>(android.R.id.content)
+    if (root == null) {
+        Toast.makeText(context, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        return
+    }
+    val bar = Snackbar.make(root, message, if (long) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT)
+    val anchor = listOf(R.id.add_fab, R.id.mini_player)
+        .firstNotNullOfOrNull { id -> activity.findViewById<View>(id)?.takeIf { it.isShown && it.height > 0 } }
+    if (anchor != null) bar.anchorView = anchor
+    bar.showStyled()
+}
+
+fun showMessage(context: Context, message: Int, long: Boolean = false) =
+    showMessage(context, context.getText(message), long)
 
 private const val UNDO_DURATION_MS = 6000

@@ -275,7 +275,17 @@
         <item name="android:background">@drawable/m3_search_bar</item>
     </style>
 
+    <!-- The tag hands the field to ui/M3TextField (Material3.decorate), which turns it into the M3
+         filled field with a floating label; the outline here is only what it looks like before. -->
+    <!-- title-large (22/28, regular): sheet and empty-state titles under the Material 3 theme. -->
+    <style name="Onecast.Material3.Text.Headline" parent="">
+        <item name="android:textSize">22sp</item>
+        <item name="android:lineHeight" tools:targetApi="p">28sp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
     <style name="Onecast.Material3.TextField">
+        <item name="android:tag">m3_text_field</item>
         <item name="android:background">@drawable/m3_text_field</item>
         <item name="android:minHeight">56dp</item>
         <item name="android:paddingStart">16dp</item>
@@ -433,10 +443,23 @@
         <item name="android:windowMinWidthMinor">280dp</item>
         <item name="windowMinWidthMajor">280dp</item>
         <item name="windowMinWidthMinor">280dp</item>
+        <!-- SESL's dialog themes carry their own blue: anything the dialog tints by the accent
+             (choices, text selection, a custom view's controls) takes M3 primary instead. -->
+        <item name="colorPrimary">@color/m3_primary</item>
+        <item name="colorAccent">@color/m3_primary</item>
+        <item name="android:colorAccent">@color/m3_primary</item>
+        <item name="colorControlActivated">@color/m3_primary</item>
+        <item name="android:colorControlActivated">@color/m3_primary</item>
+        <item name="android:colorControlHighlight">@color/m3_state_layer</item>
+        <item name="colorControlHighlight">@color/m3_state_layer</item>
     </style>
 
     <style name="Onecast.Material3.AlertDialog" parent="AlertDialog.AppCompat">
         <item name="android:layout">@layout/m3_alert_dialog</item>
+        <!-- Lists and choices: M3 rows and the M3 radio (see m3_select_dialog*). -->
+        <item name="listLayout">@layout/m3_select_dialog</item>
+        <item name="listItemLayout">@layout/m3_select_dialog_item</item>
+        <item name="singleChoiceItemLayout">@layout/m3_select_dialog_singlechoice</item>
     </style>
 
     <style name="Animation.Onecast.Material3.Dialog" parent="android:Animation">

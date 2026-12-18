@@ -328,6 +328,17 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * With "Queue newer episodes" on, the episode that follows [episodeId] belongs in Up Next: run
+     * whenever an episode starts playing or a new one loads — however it got there (the app, the
+     * queue advancing, the notification, the widget) — and appends it if it's missing (an episode
+     * already queued keeps its place).
+     */
+    private fun ensureNextQueued(episodeId: Long) {
+        if (episodeId < 0 || !settings.autoQueueNewer) return
+        scope.launch { repository.ensureNextEpisodeQueued(episodeId) }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val episodeId = MediaItems.episodeId(mediaItem) ?: -1L
@@ -350,6 +361,7 @@ class PlaybackService : MediaSessionService() {
             // Same episode (its audio/video source swapped, or reloaded): keep its podcast's
             // settings as they are; a different one picks up its own podcast's.
             if (newEpisode || podcastJob == null) followPodcast(episodeId, applyStart = true)
+            if (newEpisode) ensureNextQueued(episodeId)
             // Remember what's loaded so it survives the service being killed while paused.
             settings.lastEpisodeId = episodeId
             // Unloaded rather than swapped — the episode was deleted out from under the player.
@@ -417,6 +429,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 saveCurrentPosition(player)
                 pushWidgetState(player)
+                if (isPlaying) MediaItems.episodeId(player.currentMediaItem)?.let { ensureNextQueued(it) }
             }
             // Periodic saving only matters while the position is moving; a paused player is saved
             // once, right here, and then left alone instead of waking up every few seconds.

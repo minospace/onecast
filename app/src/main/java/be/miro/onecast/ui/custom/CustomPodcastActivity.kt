@@ -1,12 +1,12 @@
 package be.miro.onecast.ui.custom
 
+import be.miro.onecast.ui.showMessage
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.ImageView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -136,7 +136,7 @@ class CustomPodcastActivity : AppCompatActivity() {
             }.getOrNull()
             if (id == null || id <= 0L) {
                 binding.saveButton.isEnabled = true
-                Toast.makeText(this@CustomPodcastActivity, R.string.custom_save_failed, Toast.LENGTH_LONG).show()
+                showMessage(this@CustomPodcastActivity, R.string.custom_save_failed, long = true)
                 return@launch
             }
             setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PODCAST_ID, id))

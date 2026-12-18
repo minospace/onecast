@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.queue
 
+import be.miro.onecast.ui.Material3
 import be.miro.onecast.ui.DialogBuilder
 import android.graphics.Color
 import android.os.Bundle
@@ -52,6 +53,8 @@ class QueueSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // M3 loading indicator, fields and press motion for views inflated after onStart.
+        Material3.decorateTree(view)
         // The navigation bar continues the sheet's surface, so the sheet runs to the bottom edge.
         if (AmoledTheme.isActive(requireContext())) {
             view.background?.mutate()?.setTint(Color.BLACK)

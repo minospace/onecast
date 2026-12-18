@@ -36,7 +36,7 @@
         app:layout_location="root">
 
         <TextView
-            style="@style/Onecast.Text.Headline"
+            style="?attr/onecastHeadlineStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/custom_empty" />

@@ -6,9 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.View
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import be.miro.onecast.R
 import be.miro.onecast.appUpdates
@@ -16,8 +14,9 @@ import be.miro.onecast.update.AppUpdate
 import com.google.android.material.snackbar.Snackbar
 
 /**
- * The screens' side of updating from GitHub: the "update to …?" dialog, the one-time trip to
- * Android's "Install unknown apps" setting, and the snackbar the daily check shows.
+ * The screens' side of updating from GitHub: starting an install (with the one-time trip to
+ * Android's "Install unknown apps" setting), and the snackbar the daily check shows, which leads to
+ * the Software update screen ([UpdateActivity]).
  *
  * Create it as a property of the activity (it registers an activity-result callback, which must
  * happen before the activity starts).
@@ -34,27 +33,9 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
             if (activity.appUpdates.installer.canRequestInstalls()) {
                 download(update)
             } else {
-                Toast.makeText(activity, R.string.update_permission_denied, Toast.LENGTH_LONG).show()
+                showMessage(activity, R.string.update_permission_denied, long = true)
             }
         }
-
-    /** Ask whether to install [update], showing what's new in it. */
-    fun show(update: AppUpdate) {
-        val version = versionLabel(update)
-        val message = buildString {
-            append(activity.getString(R.string.update_dialog_message, Format.fileSize(update.sizeBytes)))
-            if (update.notes.isNotBlank()) {
-                append("\n\n")
-                append(update.notes)
-            }
-        }
-        DialogBuilder(activity)
-            .setTitle(activity.getString(R.string.update_dialog_title, version))
-            .setMessage(message)
-            .setPositiveButton(R.string.update_dialog_confirm) { _, _ -> proceed(update) }
-            .setNegativeButton(R.string.update_dialog_later, null)
-            .show()
-    }
 
     /** Let the user know (once per version) that the daily check found [update]. */
     fun announce(root: View, anchor: View?, update: AppUpdate) {
@@ -62,12 +43,16 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
             root,
             activity.getString(R.string.update_available, versionLabel(update)),
             ANNOUNCE_DURATION_MS,
-        ).setAction(R.string.update_view) { show(update) }
+        ).setAction(R.string.update_view) { UpdateActivity.open(activity) }
         if (anchor != null && anchor.isShown && anchor.height > 0) bar.anchorView = anchor
-        bar.show()
+        bar.showStyled()
     }
 
-    private fun proceed(update: AppUpdate) {
+    /**
+     * Download and install [update], first clearing what stands in the way: a debug build that
+     * can't take a release, Android 6 (no in-app install) or the "Install unknown apps" permission.
+     */
+    fun install(update: AppUpdate) {
         val installer = activity.appUpdates.installer
         when {
             !installer.canUpdateInPlace() -> DialogBuilder(activity)
@@ -107,20 +92,16 @@ class UpdatePrompt(private val activity: AppCompatActivity) {
 
     private fun download(update: AppUpdate) {
         activity.appUpdates.installer.start(update)
-        Toast.makeText(
-            activity,
-            activity.getString(R.string.update_downloading, versionLabel(update)),
-            Toast.LENGTH_SHORT,
-        ).show()
+        showMessage(activity, activity.getString(R.string.update_downloading, versionLabel(update)))
     }
 
-    private fun openPage(update: AppUpdate) {
+    fun openPage(update: AppUpdate) {
         runCatching {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.pageUrl)))
         }
     }
 
-    private fun versionLabel(update: AppUpdate): String =
+    fun versionLabel(update: AppUpdate): String =
         if (update.isBeta) {
             activity.getString(R.string.update_version_beta, update.versionName)
         } else {

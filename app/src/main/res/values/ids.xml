@@ -10,4 +10,7 @@
     <item name="m3_dialog_styled" type="id" />
     <!-- View tag: the CoverShape an artwork view was given (ui/player/CoverShapes). -->
     <item name="cover_shape" type="id" />
+    <item name="m3_refresh_callback" type="id" />
+    <item name="m3_text_field" type="id" />
+    <item name="m3_app_bar" type="id" />
 </resources>

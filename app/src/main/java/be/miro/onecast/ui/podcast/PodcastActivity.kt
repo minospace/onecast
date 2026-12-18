@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.podcast
 
+import be.miro.onecast.ui.showMessage
 import androidx.core.view.MenuCompat
 import be.miro.onecast.ui.Material3
 import be.miro.onecast.ui.DialogBuilder
@@ -9,7 +10,6 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
@@ -64,19 +64,19 @@ class PodcastActivity : MediaActivity() {
         // rows were written — leaving orphaned files and an empty podcast.
         val app = application as be.miro.onecast.OnecastApp
         val podcastId = podcastId
+        val host = java.lang.ref.WeakReference(this)
         app.appScope.launch {
             // App-scoped work has no screen to fail into: anything thrown here would crash the app.
             val added = runCatching { app.repository.addLocalEpisodes(podcastId, uris) }.getOrDefault(0)
-            // The screen may be gone by now, so report through the application context.
-            Toast.makeText(
-                app,
+            // The screen may be gone by now: then report through the application context.
+            showMessage(
+                host.get() ?: app,
                 if (added == 0) {
                     app.getString(R.string.custom_episodes_none_added)
                 } else {
                     app.resources.getQuantityString(R.plurals.custom_episodes_added, added, added)
                 },
-                Toast.LENGTH_SHORT,
-            ).show()
+            )
         }
     }
 
@@ -499,7 +499,7 @@ class PodcastActivity : MediaActivity() {
             .showDestructive()
     }
 
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    private fun toast(message: String) = showMessage(this, message)
 
     companion object {
         private const val EXTRA_PODCAST_ID = "podcast_id"

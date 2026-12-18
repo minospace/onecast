@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.search
 
+import be.miro.onecast.ui.showMessage
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -166,17 +167,14 @@ class SearchActivity : AppCompatActivity() {
                 (application as OnecastApp).appScope
                     .async { podcastRepository.subscribe(feedUrl) }
                     .await()
+                // The screen closes right away, so this one stays a toast (it outlives the screen).
                 Toast.makeText(this@SearchActivity, R.string.subscribed, Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 setLoading(false)
-                Toast.makeText(
-                    this@SearchActivity,
-                    getString(R.string.subscribe_failed, e.message.orEmpty()),
-                    Toast.LENGTH_LONG,
-                ).show()
+                showMessage(this@SearchActivity, getString(R.string.subscribe_failed, e.message.orEmpty()), long = true)
             }
         }
     }

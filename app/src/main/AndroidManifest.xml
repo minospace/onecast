@@ -47,6 +47,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.UpdateActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.podcast.PodcastActivity"
             android:exported="false" />
 

@@ -44,6 +44,8 @@
     <attr name="onecastTextFieldStyle" format="reference" />
     <attr name="onecastSearchBarStyle" format="reference" />
     <attr name="onecastLinearProgressStyle" format="reference" />
+    <!-- Sheet, dialog and empty-state titles (Onecast.Text.Headline; M3: title-large). -->
+    <attr name="onecastHeadlineStyle" format="reference" />
     <attr name="onecastSliderStyle" format="reference" />
     <attr name="onecastPlayerPlayStyle" format="reference" />
     <attr name="onecastPlayerSkipStyle" format="reference" />

@@ -4,6 +4,9 @@ import android.content.Context
 import be.miro.onecast.data.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
 
 /**
@@ -25,9 +28,30 @@ class AppUpdates(
 
     private val state = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
+    private val _available = MutableStateFlow<AppUpdate?>(null)
+
+    /**
+     * The newer version the last successful check found (null if none, or nothing checked yet in
+     * this process), so the Software update screen and Settings can show it without asking again.
+     */
+    val available: StateFlow<AppUpdate?> = _available.asStateFlow()
+
+    /** When GitHub last answered a check (manual or daily), or 0 if it never has. */
+    val lastCheckedAt: Long
+        get() = state.getLong(KEY_LAST_SUCCESS, 0L)
+
     /** A check the user asked for. Throws [UpdateChecker.CheckFailedException] when it can't. */
-    suspend fun check(): AppUpdate? =
-        checker.findUpdate(UpdateChecker.installedVersionCode(context), settings.includeBetaUpdates)
+    suspend fun check(): AppUpdate? {
+        val update = checker.findUpdate(UpdateChecker.installedVersionCode(context), settings.includeBetaUpdates)
+        state.edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).apply()
+        _available.value = update
+        return update
+    }
+
+    /** Forget what the last check found, e.g. after the beta setting changed what counts. */
+    fun forgetAvailable() {
+        _available.value = null
+    }
 
     /**
      * The daily background check: returns an update only the first time it's found, so the user
@@ -56,6 +80,7 @@ class AppUpdates(
     private companion object {
         const val STATE_PREFS = "app_updates"
         const val KEY_LAST_CHECK = "last_check_ms"
+        const val KEY_LAST_SUCCESS = "last_success_ms"
         const val KEY_ANNOUNCED_CODE = "announced_version_code"
         const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
     }

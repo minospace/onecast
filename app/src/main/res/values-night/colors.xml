@@ -45,4 +45,8 @@
     <color name="widget_art_placeholder">#22AAAAAA</color>
     <color name="widget_icon_muted">#80FFFFFF</color>
     <color name="widget_ripple">#26FFFFFF</color>
+    <!-- Inverse roles: the snackbar. -->
+    <color name="m3_inverse_surface">#FFE6E0E9</color>
+    <color name="m3_inverse_on_surface">#FF322F35</color>
+    <color name="m3_inverse_primary">#FF6750A4</color>
 </resources>

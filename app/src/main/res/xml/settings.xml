@@ -142,25 +142,8 @@
     <PreferenceCategory app:title="@string/settings_section_about">
 
         <Preference
-            app:key="app_version"
-            app:title="@string/settings_version_title" />
-
-        <Preference
-            app:key="update_check"
-            app:title="@string/settings_update_check_title"
-            app:summary="@string/settings_update_check_summary" />
-
-        <SwitchPreferenceCompat
-            app:key="check_updates"
-            app:title="@string/settings_update_auto_title"
-            app:summary="@string/settings_update_auto_summary"
-            app:defaultValue="true" />
-
-        <SwitchPreferenceCompat
-            app:key="beta_updates"
-            app:title="@string/settings_update_beta_title"
-            app:summary="@string/settings_update_beta_summary"
-            app:defaultValue="false" />
+            app:key="software_update"
+            app:title="@string/software_update_title" />
 
     </PreferenceCategory>
 

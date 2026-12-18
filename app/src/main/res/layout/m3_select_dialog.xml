@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Material 3 dialog's list (choices, pickers): full width, no dividers between items; the rows
+     carry the 24dp insets. SESL's list class, so AlertController drives it as before. -->
+<view xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:viewBindingIgnore="true"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/select_dialog_listview"
+    class="androidx.appcompat.app.AlertController$RecycleListView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:cacheColorHint="@null"
+    android:divider="@null"
+    android:dividerHeight="0dp"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="vertical"
+    android:scrollbarStyle="outsideOverlay"
+    android:textAlignment="viewStart"
+    android:paddingBottom="0dp"
+    app:paddingBottomNoButtons="8dp" />
