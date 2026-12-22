@@ -9,8 +9,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Podcast::class, Episode::class, QueueItem::class],
-    version = 9,
+    entities = [Podcast::class, Episode::class, QueueItem::class, ListeningDay::class],
+    version = 10,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -19,6 +19,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun podcastDao(): PodcastDao
     abstract fun episodeDao(): EpisodeDao
     abstract fun queueDao(): QueueDao
+    abstract fun listeningDao(): ListeningDao
 
     companion object {
         @Volatile
@@ -100,6 +101,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the per-podcast "notify me" flag (off) and the listening stats table (empty). */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE podcasts ADD COLUMN notifyNewEpisodes INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `listening_days` (" +
+                        "`day` INTEGER NOT NULL, `feedUrl` TEXT NOT NULL, `title` TEXT NOT NULL, " +
+                        "`artworkUrl` TEXT, `listenedMs` INTEGER NOT NULL, " +
+                        "`speedSavedMs` INTEGER NOT NULL, `silenceSavedMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`day`, `feedUrl`))",
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -115,6 +130,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_6_7,
                     MIGRATION_7_8,
                     MIGRATION_8_9,
+                    MIGRATION_9_10,
                 ).build()
                     .also { instance = it }
             }

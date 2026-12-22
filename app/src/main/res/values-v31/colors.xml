@@ -10,7 +10,7 @@
      on-secondary-container rather than a filled primary, because the full-screen player renders all
      three as one neutral round family (bg_round_gray) and the widget follows it. -->
 <resources>
-    <!-- The app's opt-in Material You accent (Settings → "Material You colours"): M3 `primary` in
+    <!-- The app's opt-in Material You accent (Settings → "Colour theme" → Material You): M3 `primary` in
          the light scheme, i.e. the wallpaper-derived accent1 at tone 40. Unlike the widget_* names
          below this one only takes effect when the user turns the setting on. -->
     <color name="app_primary_expressive">@android:color/system_accent1_600</color>
@@ -55,4 +55,7 @@
     <color name="m3_inverse_surface">@android:color/system_neutral1_800</color>
     <color name="m3_inverse_on_surface">@android:color/system_neutral1_50</color>
     <color name="m3_inverse_primary">@android:color/system_accent1_200</color>
+    <!-- Tertiary fixed (dim): the checked item in a menu. A fixed role, the same in light and dark. -->
+    <color name="m3_tertiary_fixed_dim">@android:color/system_accent3_200</color>
+    <color name="m3_on_tertiary_fixed">@android:color/system_accent3_900</color>
 </resources>

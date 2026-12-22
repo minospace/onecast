@@ -47,6 +47,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.stats.StatsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.UpdateActivity"
             android:exported="false" />
 
@@ -69,8 +73,23 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <!-- What Android Auto, Wear OS and older media browsers look for. -->
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Tells Android Auto this app has media to browse (see playback/MediaLibrary.kt). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Covers for whatever browses the library from outside the app. Exported because the car
+             opens them; read-only and addressed by id (see playback/ArtworkProvider.kt). -->
+        <provider
+            android:name=".playback.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
 
         <service
             android:name=".download.DownloadService"

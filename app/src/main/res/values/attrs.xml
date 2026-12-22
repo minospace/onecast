@@ -2,8 +2,13 @@
 <resources>
     <!-- Blue *text* colour (design-system token primary-text): links, text buttons, live values and
          the playing episode. Separate from colorPrimary because the fill blue is too dark to read
-         as text on the dark surfaces; ThemeOverlay.Onecast.Expressive re-points it too. -->
+         as text on the dark surfaces; the colour themes re-point it too. -->
     <attr name="appPrimaryText" format="color|reference" />
+
+    <!-- The accent fill. colorPrimary, colorAccent and colorControlActivated all point here, so a
+         colour theme (ui/ColorTheme) sets this and appPrimaryText and every control follows. Views
+         reference ?attr/colorPrimary as before. -->
+    <attr name="appAccent" format="color|reference" />
 
     <!-- The design-system tokens as theme attributes, so a theme overlay can swap the whole palette
          and shape scale at once (ThemeOverlay.Onecast.Material3, Settings → "Material 3 theme").
@@ -41,7 +46,11 @@
     <attr name="onecastButtonTonalStyle" format="reference" />
     <attr name="onecastButtonTextStyle" format="reference" />
     <attr name="onecastChipStyle" format="reference" />
-    <attr name="onecastTextFieldStyle" format="reference" />
+    <!-- Two buttons that belong together; connected under the Material 3 theme. -->
+    <attr name="onecastChipPairStartStyle" format="reference" />
+    <attr name="onecastChipPairEndStyle" format="reference" />
+    <attr name="onecastButtonPairStartStyle" format="reference" />
+    <attr name="onecastButtonPairEndStyle" format="reference" />
     <attr name="onecastSearchBarStyle" format="reference" />
     <attr name="onecastLinearProgressStyle" format="reference" />
     <!-- Sheet, dialog and empty-state titles (Onecast.Text.Headline; M3: title-large). -->
@@ -53,4 +62,29 @@
     <attr name="onecastPlayerPlayLabelStyle" format="reference" /> <!-- "Play"/"Pause"; gone in One UI -->
     <attr name="onecastMiniPlayStyle" format="reference" />
     <attr name="onecastMiniSkipStyle" format="reference" />
+
+    <!-- Material 3 colour roles, for the Material 3 theme's own components. AppTheme points them at
+         @color/m3_* (the wallpaper's palette); a colour theme re-points the lot. Reference these,
+         never @color/m3_*, or that view keeps the wallpaper's colour. -->
+    <attr name="m3Surface" format="color|reference" />
+    <attr name="m3SurfaceContainerLow" format="color|reference" />
+    <attr name="m3SurfaceContainer" format="color|reference" />
+    <attr name="m3SurfaceContainerHigh" format="color|reference" />
+    <attr name="m3SurfaceContainerHighest" format="color|reference" />
+    <attr name="m3Outline" format="color|reference" />
+    <attr name="m3OutlineVariant" format="color|reference" />
+    <attr name="m3OnSurface" format="color|reference" />
+    <attr name="m3OnSurfaceVariant" format="color|reference" />
+    <attr name="m3Primary" format="color|reference" />
+    <attr name="m3OnPrimary" format="color|reference" />
+    <attr name="m3PrimaryContainer" format="color|reference" />
+    <attr name="m3OnPrimaryContainer" format="color|reference" />
+    <attr name="m3SecondaryContainer" format="color|reference" />
+    <attr name="m3OnSecondaryContainer" format="color|reference" />
+    <attr name="m3InverseSurface" format="color|reference" />
+    <attr name="m3InverseOnSurface" format="color|reference" />
+    <attr name="m3InversePrimary" format="color|reference" />
+    <attr name="m3TertiaryFixedDim" format="color|reference" />
+    <attr name="m3OnTertiaryFixed" format="color|reference" />
+    <attr name="m3StateLayer" format="color|reference" /> <!-- ripples: on-surface at 12% -->
 </resources>

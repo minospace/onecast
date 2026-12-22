@@ -22,6 +22,14 @@ interface QueueDao {
     )
     fun observeQueue(): Flow<List<EpisodeWithPodcast>>
 
+    /** [observeQueue], read once. */
+    @Query(
+        "SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtwork, p.isLocal AS podcastIsLocal " +
+            "FROM episodes e INNER JOIN queue q ON e.id = q.episodeId " +
+            "INNER JOIN podcasts p ON e.podcastId = p.id ORDER BY q.position ASC",
+    )
+    suspend fun getQueue(): List<EpisodeWithPodcast>
+
     /**
      * The queue in play order, each episode with where its downloaded file is — what the playback
      * service needs to keep the next episode lined up from the right source (stream or file).

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces the SESL appcompat library's layout of the same name: a popup menu's item. Identical to
+     it (keep the ids), except for the root class and the M3 divider: OverflowMenuItemView turns the
+     item into a Material 3 one under that theme and is SESL's own item otherwise. -->
+<be.miro.onecast.ui.OverflowMenuItemView
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:tools="http://schemas.android.com/tools"
+        tools:viewBindingIgnore="true"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minWidth="@dimen/sesl_popup_menu_item_min_width"
+        android:minHeight="@dimen/sesl_popup_menu_item_min_height"
+        android:orientation="vertical">
+
+    <androidx.appcompat.widget.SeslMenuDivider
+        android:id="@+id/group_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1.5dip"
+        android:layout_marginStart="@dimen/sesl_popup_menu_divider_start_margin"
+        android:layout_marginTop="@dimen/sesl_popup_menu_divider_top_margin"
+        android:layout_marginEnd="@dimen/sesl_popup_menu_divider_end_margin"
+        android:layout_marginBottom="@dimen/sesl_popup_menu_divider_bottom_margin"/>
+
+    <!-- The Material 3 theme's divider, in place of the dotted one above. -->
+    <View
+        android:id="@+id/m3_menu_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="4dp"
+        android:background="?attr/m3OutlineVariant"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/sesl_popup_menu_item_top_padding"
+        android:paddingEnd="@dimen/sesl_popup_menu_item_end_padding"
+        android:paddingBottom="@dimen/sesl_popup_menu_item_bottom_padding"
+        android:duplicateParentState="true">
+
+        <!-- Icon will be inserted here. -->
+
+        <!-- The title and summary have some gap between them, and this 'group' should be centered
+        vertically. -->
+        <RelativeLayout
+                android:layout_width="0dip"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="@dimen/sesl_popup_menu_item_start_padding"
+                android:duplicateParentState="true">
+
+            <RelativeLayout
+                android:id="@+id/title_parent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:duplicateParentState="true">
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentStart="true"
+                    android:layout_alignParentTop="true"
+                    android:textAppearance="?attr/textAppearanceLargePopupMenu"
+                    android:singleLine="true"
+                    android:duplicateParentState="true"
+                    android:textAlignment="viewStart"
+                    android:ellipsize="end"
+                    android:fadingEdge="horizontal" />
+
+                <TextView
+                    android:id="@+id/shortcut"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@id/title"
+                    android:textAppearance="?attr/textAppearanceSmallPopupMenu"
+                    android:singleLine="true"
+                    android:duplicateParentState="true"
+                    android:textAlignment="viewStart" />
+
+            </RelativeLayout>
+
+            <TextView
+                android:id="@+id/menu_badge"
+                android:layout_width="@dimen/sesl_menu_item_badge_size"
+                android:layout_height="@dimen/sesl_menu_item_badge_size"
+                android:minWidth="@dimen/sesl_menu_item_badge_size"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:gravity="center"
+                android:background="@drawable/sesl_noti_badge"
+                android:textSize="@dimen/sesl_menu_item_badge_text_size"
+                android:textColor="@color/sesl_menu_badge_text_color"
+                android:focusable="false"
+                android:clickable="false"
+                android:duplicateParentState="true"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+        </RelativeLayout>
+
+        <ImageView
+                android:id="@+id/submenuarrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8.0dip"
+                android:layout_gravity="center"
+                android:scaleType="center"
+                android:visibility="gone" />
+
+        <!-- Checkbox, and/or radio button will be inserted here. -->
+
+    </LinearLayout>
+
+</be.miro.onecast.ui.OverflowMenuItemView>

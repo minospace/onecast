@@ -31,8 +31,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import be.miro.onecast.OnecastApp
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.Podcast
@@ -56,10 +56,13 @@ import kotlinx.coroutines.launch
  * Background audio playback via Media3. Media3 supplies the media notification and
  * lock-screen controls automatically; this service adds podcast-specific behaviour:
  * persisting the resume position and auto-marking an episode played when it finishes.
+ *
+ * It's a library service: [MediaLibrary] lets Android Auto, watches and voice assistants browse and
+ * search the user's podcasts and start an episode from there.
  */
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var progressJob: Job? = null
 
@@ -145,7 +148,9 @@ class PlaybackService : MediaSessionService() {
         // Wrap so a finished episode replays from the start when the user hits play again; a raw
         // Media3 player ignores play() in STATE_ENDED, which otherwise leaves every play button
         // (full player, mini-player, widget, notification) dead once an episode reaches the end.
-        session = MediaSession.Builder(this, ReplayWhenEndedPlayer(player)).build()
+        val library = MediaLibrary(this, repository, settings, scope)
+        session = MediaLibrarySession.Builder(this, ReplayWhenEndedPlayer(player), library).build()
+            .also(library::announceChanges)
         restoreLastEpisode(player)
         // Keep the head of Up Next lined up behind the current episode, re-checked whenever the
         // queue changes (including a queued episode's download finishing or being deleted) or the
@@ -199,15 +204,15 @@ class PlaybackService : MediaSessionService() {
         if (episodeId < 0 || player.currentMediaItem != null) return
         scope.launch {
             val episode = repository.getEpisode(episodeId) ?: return@launch
+            val podcast = repository.getPodcast(episode.podcastId)
             // The user may have started something else while we were loading from the DB.
             if (player.currentMediaItem != null) return@launch
-            val podcast = repository.getPodcast(episode.podcastId)
             val startAt = if (episode.isPlayed) 0L else episode.positionMs
             VideoMode.load(player, episode, podcast, startAt, settings.preloadVideo)
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
@@ -228,7 +233,10 @@ class PlaybackService : MediaSessionService() {
         loudness?.release()
         loudness = null
         runCatching { unregisterReceiver(screenOnReceiver) }
-        session?.let { saveCurrentPosition(it.player) }
+        session?.let {
+            saveCurrentPosition(it.player)
+            listening.stop(it.player.currentPosition, SystemClock.elapsedRealtime())
+        }
         session?.run {
             player.removeListener(playerListener)
             player.release()
@@ -392,6 +400,11 @@ class PlaybackService : MediaSessionService() {
             reason: Int,
         ) {
             val player = session?.player ?: return
+            // Skipping silence also reports a jump, but it's part of listening (and measured by it).
+            if (reason != Player.DISCONTINUITY_REASON_SILENCE_SKIP) {
+                listening.stop(oldPosition.positionMs, SystemClock.elapsedRealtime())
+                trackListening(player)
+            }
             val oldId = MediaItems.episodeId(oldPosition.mediaItem)
             val newId = MediaItems.episodeId(newPosition.mediaItem)
             if (oldId != null && oldId != newId) {
@@ -410,6 +423,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            session?.player?.let(::restartListening)
             // The speed chip moved: remember it as the app-wide speed, unless this episode's podcast
             // has a speed of its own (then the change is just for this episode).
             val podcast = currentPodcast ?: return
@@ -424,6 +438,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             session?.player?.let { player ->
+                restartListening(player)
                 if (isPlaying && MediaItems.episodeId(player.currentMediaItem) == endedEpisodeId) {
                     endedEpisodeId = -1L // replaying it: its position counts again
                 }
@@ -509,6 +524,7 @@ class PlaybackService : MediaSessionService() {
                 val player = session?.player ?: break
                 if (!player.isPlaying) break
                 saveCurrentPosition(player)
+                listening.flushIfDue(player.currentPosition, SystemClock.elapsedRealtime())
                 // Keep the home-screen widget's progress bar advancing — but only while someone can
                 // see it. Playback holds a wake lock, so with the screen off this loop keeps running
                 // and would otherwise have the launcher redraw an invisible widget every 5 seconds
@@ -547,6 +563,35 @@ class PlaybackService : MediaSessionService() {
             repository.savePosition(episodeId, position)
             if (duration > 0) repository.saveDurationIfUnknown(episodeId, duration)
         }
+    }
+
+    // ── Listening stats ────────────────────────────────────────────────────
+
+    /** On the app's scope for the same reason as [persistPosition]. */
+    private val listening = ListeningTracker { episodeId, listenedMs, speedSavedMs, silenceSavedMs ->
+        val repository = repository
+        val day = EpochDay.of(System.currentTimeMillis())
+        (application as OnecastApp).appScope.launch {
+            repository.recordListening(episodeId, day, listenedMs, speedSavedMs, silenceSavedMs)
+        }
+    }
+
+    /** Playing started or stopped, or the speed or silence skipping changed: close the stretch so far. */
+    private fun restartListening(player: Player) {
+        listening.stop(player.currentPosition, SystemClock.elapsedRealtime())
+        trackListening(player)
+    }
+
+    private fun trackListening(player: Player) {
+        if (!player.isPlaying) return
+        val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        listening.start(
+            episodeId,
+            player.currentPosition,
+            player.playbackParameters.speed,
+            exoPlayer?.skipSilenceEnabled == true,
+            SystemClock.elapsedRealtime(),
+        )
     }
 
     // ── Per-podcast settings ───────────────────────────────────────────────
@@ -754,7 +799,10 @@ class PlaybackService : MediaSessionService() {
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
-            AppSettings.KEY_SKIP_SILENCE -> exoPlayer?.skipSilenceEnabled = settings.skipSilence
+            AppSettings.KEY_SKIP_SILENCE -> {
+                exoPlayer?.skipSilenceEnabled = settings.skipSilence
+                session?.player?.let(::restartListening)
+            }
             AppSettings.KEY_VOLUME_BOOST -> {
                 val boost = settings.volumeBoost
                 val effect = loudness

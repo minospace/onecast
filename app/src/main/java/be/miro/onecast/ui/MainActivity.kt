@@ -22,6 +22,7 @@ import be.miro.onecast.ui.downloads.DownloadsActivity
 import be.miro.onecast.ui.player.PlayerActivity
 import be.miro.onecast.ui.podcast.PodcastActivity
 import be.miro.onecast.ui.search.SearchActivity
+import be.miro.onecast.ui.stats.StatsActivity
 import be.miro.onecast.ui.subscriptions.PodcastGridAdapter
 import kotlinx.coroutines.launch
 
@@ -60,6 +61,7 @@ class MainActivity : MediaActivity() {
 
     override fun onResume() {
         super.onResume()
+        renderAddFab()
         lifecycleScope.launch {
             // With auto-queue on, the episode after the current one belongs in Up Next. Checked
             // before the refresh (instant) and again after it, in case the refresh brought it in.
@@ -86,9 +88,30 @@ class MainActivity : MediaActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.home, menu)
-        // The Material 3 theme has an extended FAB for this instead.
-        menu.findItem(R.id.action_add)?.isVisible = !Material3.isActive(this)
         return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        // The Material 3 theme has an extended FAB for this instead; with that switched off in
+        // Settings, adding a podcast moves into the More options menu.
+        menu.findItem(R.id.action_add)?.let { add ->
+            add.isVisible = !showsAddFab
+            if (Material3.isActive(this)) add.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        }
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    private val showsAddFab: Boolean
+        get() = Material3.isActive(this) && settings.showAddButton
+
+    /** Follow Settings → "Add podcast button", which may have changed since this screen was left. */
+    private fun renderAddFab() {
+        if (!Material3.isActive(this)) return
+        val shown = showsAddFab
+        binding.addFab.visibility = if (shown) View.VISIBLE else View.GONE
+        if (!shown) binding.miniPlayer.extraSpace = 0
+        binding.emptyHint.setText(if (shown) R.string.home_empty_hint else R.string.home_empty_hint_menu)
+        invalidateOptionsMenu()
     }
 
     /**
@@ -99,10 +122,10 @@ class MainActivity : MediaActivity() {
     private fun setUpAddFab() {
         if (!Material3.isActive(this)) return
         val fab = binding.addFab
-        fab.visibility = View.VISIBLE
         fab.setOnClickListener { startActivity(Intent(this, SearchActivity::class.java)) }
         val margin = resources.getDimensionPixelSize(R.dimen.gutter)
         fun follow() {
+            if (fab.visibility != View.VISIBLE) return
             val mini = binding.miniPlayer
             fab.translationY = if (mini.visibility == View.VISIBLE) -mini.height.toFloat() else 0f
             binding.miniPlayer.extraSpace = fab.height + margin
@@ -119,6 +142,10 @@ class MainActivity : MediaActivity() {
             }
             R.id.action_downloads -> {
                 DownloadsActivity.start(this)
+                true
+            }
+            R.id.action_stats -> {
+                StatsActivity.open(this)
                 true
             }
             R.id.action_settings -> {

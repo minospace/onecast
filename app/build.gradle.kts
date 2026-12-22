@@ -20,7 +20,7 @@ android {
         applicationId = "be.miro.onecast"
         minSdk = 23
         targetSdk = 34
-        versionCode = 52
+        versionCode = 53
         versionName = "2.12.0"
         vectorDrawables.useSupportLibrary = true
     }
@@ -93,6 +93,10 @@ dependencies {
     // Playback: ExoPlayer + MediaSession (background + lock-screen controls)
     implementation("androidx.media3:media3-exoplayer:1.3.1")
     implementation("androidx.media3:media3-session:1.3.1")
+
+    // The daily feed refresh while the app is closed (refresh/FeedRefreshWorker). 2.9.x is the last
+    // line that compiles against SDK 34.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Networking (iTunes Search API + feed download)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

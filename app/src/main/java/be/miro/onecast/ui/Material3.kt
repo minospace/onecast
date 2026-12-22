@@ -36,7 +36,6 @@ import com.google.android.material.appbar.CollapsingToolbarLayout
 import dev.oneuiproject.oneui.layout.ToolbarLayout
 import com.google.android.material.snackbar.Snackbar
 import androidx.annotation.ColorInt
-import androidx.core.content.ContextCompat
 import be.miro.onecast.R
 
 /**
@@ -58,7 +57,7 @@ object Material3 {
         val context = seekBar.context
         if (!isActive(context)) return
         val active = ExpressiveTheme.accent(context)
-        val inactive = ContextCompat.getColor(context, R.color.m3_secondary_container)
+        val inactive = DesignTokens.color(context, R.attr.m3SecondaryContainer)
         // Wrapped in a layer with the progress id, so the bar sets *this* layer's level and only for
         // the primary progress (a bare drawable would also take the secondary progress's level).
         val track = LayerDrawable(arrayOf(SliderTrackDrawable(context, active, inactive))).apply {
@@ -93,7 +92,7 @@ object Material3 {
 
     /**
      * [decorate] for views inflated after onStart (a sheet's content): the press motion on M3
-     * buttons, the M3 loading indicator in place of spinners, M3 text-field labels.
+     * buttons, the M3 loading indicator in place of spinners.
      */
     fun decorateTree(root: View) {
         if (!isActive(root.context)) return
@@ -103,10 +102,29 @@ object Material3 {
             }
             if (view is ProgressBar && view !is SeekBar && view.isIndeterminate) styleLoading(view)
             if (view is SwipeRefreshLayout) styleRefresh(view)
-            if (view is android.widget.EditText) M3TextField.attach(view)
             if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
         }
         walk(root)
+    }
+
+    /**
+     * The More options dots end 16dp from the screen's edge, as far in as the title starts on the
+     * other side. Only what's drawn moves (and the press ripple with it): SESL sets the button's own
+     * padding again on every layout, so changing that would lay the screen out forever, and moving
+     * the button would take its menu and touch target along.
+     */
+    private fun alignOverflow(toolbar: Toolbar) {
+        val button = toolbar.findViewById<ViewGroup>(androidx.appcompat.R.id.sesl_action_bar_overflow_button) ?: return
+        val dots = button.getChildAt(0) as? ImageView ?: return
+        if (dots.width == 0) return
+        val drawn = dots.paddingLeft + (dots.width - dots.paddingLeft - dots.paddingRight) / 2f
+        // The dots are 4dp wide, so their centre belongs 18dp from the edge.
+        val edge = dp(toolbar.context, 18f)
+        val wanted = if (toolbar.layoutDirection == View.LAYOUT_DIRECTION_RTL) edge else dots.width - edge
+        dots.scrollX = (drawn - wanted).toInt()
+        val half = dots.height / 2
+        val x = wanted.toInt()
+        dots.background?.setHotspotBounds(x - half, 0, x + half, dots.height)
     }
 
     /** The M3 loading indicator (a morphing shape) in place of the spinner of indeterminate [bar]. */
@@ -130,8 +148,8 @@ object Material3 {
         val circle = (0 until layout.childCount).map { layout.getChildAt(it) }
             .firstOrNull { it is ImageView } as? ImageView ?: return
         if (circle.drawable is LoadingIndicatorDrawable) return
-        layout.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(context, R.color.m3_primary_container))
-        val indicator = LoadingIndicatorDrawable(context, ContextCompat.getColor(context, R.color.m3_on_primary_container))
+        layout.setProgressBackgroundColorSchemeColor(DesignTokens.color(context, R.attr.m3PrimaryContainer))
+        val indicator = LoadingIndicatorDrawable(context, DesignTokens.color(context, R.attr.m3OnPrimaryContainer))
         val sesl = runCatching {
             SwipeRefreshLayout::class.java.getDeclaredField("mProgress").apply { isAccessible = true }.get(layout) as? Drawable
         }.getOrNull()
@@ -168,7 +186,7 @@ object Material3 {
         bar.view.background = ColorDrawable(0)
         content.background = GradientDrawable().apply {
             cornerRadius = dp(context, 4f)
-            setColor(ContextCompat.getColor(context, R.color.m3_inverse_surface))
+            setColor(DesignTokens.color(context, R.attr.m3InverseSurface))
         }
         content.elevation = dp(context, 6f)
         content.minimumHeight = px(48f)
@@ -179,20 +197,20 @@ object Material3 {
             content.layoutParams = lp
         }
         content.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
-            setTextColor(ContextCompat.getColor(context, R.color.m3_inverse_on_surface))
+            setTextColor(DesignTokens.color(context, R.attr.m3InverseOnSurface))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setPaddingRelative(px(16f), px(14f), px(8f), px(14f))
         }
         content.findViewById<TextView>(com.google.android.material.R.id.snackbar_action)?.apply {
-            setTextColor(ContextCompat.getColor(context, R.color.m3_inverse_primary))
+            setTextColor(DesignTokens.color(context, R.attr.m3InversePrimary))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isAllCaps = false
             minHeight = px(40f)
             setPaddingRelative(px(12f), 0, px(12f), 0)
             background = RippleDrawable(
-                ColorStateList.valueOf(ContextCompat.getColor(context, R.color.m3_inverse_primary) and 0x29FFFFFF),
+                ColorStateList.valueOf(DesignTokens.color(context, R.attr.m3InversePrimary) and 0x29FFFFFF),
                 null,
                 GradientDrawable().apply { cornerRadius = dp(context, 20f); setColor(0xFFFFFFFF.toInt()) },
             )
@@ -212,6 +230,16 @@ object Material3 {
         if (!isActive(buttons.firstOrNull()?.context ?: return)) return
         val group = Material3Motion.Group(buttons.toList())
         buttons.forEach { Material3Motion.attach(it, group) }
+    }
+
+    /**
+     * Two buttons styled as a connected pair (`?attr/onecast…PairStartStyle` / `…PairEndStyle`):
+     * a [buttonGroup] whose corners stay small where the two meet.
+     */
+    fun connectedPair(start: View, end: View) {
+        buttonGroup(start, end)
+        Material3Motion.motionOf(start)?.shape?.seam = Material3Motion.Seam.END
+        Material3Motion.motionOf(end)?.shape?.seam = Material3Motion.Seam.START
     }
 
     /**
@@ -245,28 +273,53 @@ object Material3 {
         }
         val collapsing = generateSequence(titleLayout.parent) { it.parent }
             .firstOrNull { it is CollapsingToolbarLayout } as? CollapsingToolbarLayout ?: return
-        var toolbar: Toolbar? = null
+        val appBar = collapsing.parent as? AppBarLayout ?: return
+        val layout = generateSequence(appBar.parent) { it.parent }.firstOrNull { it is ToolbarLayout } as? ToolbarLayout ?: return
+        val toolbar = layout.toolbar
+        // Without a back button (Home) there's nothing to put above the title but the menu, so the
+        // two share a line: the row sits at the bottom, over the title and see-through.
+        val sharedLine = toolbar.navigationIcon == null
+        if (sharedLine) toolbar.background = null
+        // The main toolbar and the one that stands in for it in action mode.
         for (i in 0 until collapsing.childCount) {
             val child = collapsing.getChildAt(i)
             if (child !is Toolbar) continue
-            toolbar = child
             val lp = child.layoutParams as? FrameLayout.LayoutParams ?: continue
-            if (lp.gravity != Gravity.TOP) {
-                lp.gravity = Gravity.TOP
+            val gravity = if (sharedLine) Gravity.BOTTOM else Gravity.TOP
+            if (lp.gravity != gravity) {
+                lp.gravity = gravity
                 child.layoutParams = lp
             }
         }
-        val appBar = collapsing.parent as? AppBarLayout ?: return
-        val layout = generateSequence(appBar.parent) { it.parent }.firstOrNull { it is ToolbarLayout } as? ToolbarLayout
         if (appBar.getTag(R.id.m3_app_bar) != null) return
         appBar.setTag(R.id.m3_app_bar, true)
-        // The toolbar row plus the 88dp title area (152dp with M3's 64dp row). ToolbarLayout sets
-        // SESL's own height again whenever it refreshes (on attach, on configuration changes), so
-        // this is re-asserted after every layout of the bar, while the bar is the expanding kind.
+        // M3's 64dp toolbar row plus the 88dp title area, or on a shared line just the row and a
+        // little room above it. ToolbarLayout sets SESL's own height again whenever it refreshes
+        // (on attach, on configuration changes), so this is re-asserted after every layout of the
+        // bar, while the bar is the expanding kind.
         val keepHeight = Runnable {
-            if (layout?.isExpandable == false) return@Runnable
-            val row = toolbar?.height?.takeIf { it > 0 } ?: px(64f)
-            val target = row + px(88f)
+            alignOverflow(toolbar)
+            if (!layout.isExpandable) return@Runnable
+            var target = px(64f + 88f)
+            if (sharedLine) {
+                val row = toolbar.height.takeIf { it > 0 } ?: return@Runnable
+                target = row + px(24f)
+                // The title as tall as the row's own content, so both are centred on the same line.
+                // SESL leaves 24dp under the title, inside its layout.
+                titleLayout.setPadding(0, 0, 0, 0)
+                (title.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    if (lp.bottomMargin != 0) {
+                        lp.bottomMargin = 0
+                        title.layoutParams = lp
+                    }
+                }
+                (titleLayout.parent as? View)?.setPadding(0, 0, 0, toolbar.paddingBottom)
+                val line = row - toolbar.paddingTop - toolbar.paddingBottom
+                // Only on a change: setting it asks for a layout, which brings us back here.
+                if (title.minHeight != line) title.minHeight = line
+                val gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                if (title.gravity != gravity) title.gravity = gravity
+            }
             if (appBar.layoutParams?.height != target) appBar.seslSetCustomHeight(target)
         }
         keepHeight.run()

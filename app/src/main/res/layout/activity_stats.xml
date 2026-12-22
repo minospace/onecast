@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Listening stats (ui/stats/StatsActivity): the last week as a chart on one card, all-time totals
+     as a list group, then the most listened-to podcasts. -->
+<dev.oneuiproject.oneui.layout.ToolbarLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:expanded="true"
+    app:title="@string/stats_title">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/appPage"
+        app:layout_location="main_content">
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/week_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/gutter"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="20dp"
+                android:paddingBottom="20dp">
+
+                <TextView
+                    style="@style/Onecast.Text.ListSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_week" />
+
+                <TextView
+                    android:id="@+id/week_total"
+                    style="?attr/onecastHeadlineStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" />
+
+                <be.miro.onecast.ui.stats.WeekChartView
+                    android:id="@+id/week_chart"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Onecast.Text.Subheader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="8dp"
+                android:text="@string/stats_all_time" />
+
+            <LinearLayout
+                android:id="@+id/listened_row"
+                style="@style/Onecast.Row"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Onecast.Text.ListTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_listened" />
+
+                <TextView
+                    android:id="@+id/listened_value"
+                    style="@style/Onecast.Text.ListSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/appPrimaryText" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/divider1"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="@dimen/gutter" />
+
+            <LinearLayout
+                android:id="@+id/speed_row"
+                style="@style/Onecast.Row"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Onecast.Text.ListTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_saved_speed" />
+
+                <TextView
+                    android:id="@+id/speed_value"
+                    style="@style/Onecast.Text.ListSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/appPrimaryText" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/divider2"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="@dimen/gutter" />
+
+            <LinearLayout
+                android:id="@+id/silence_row"
+                style="@style/Onecast.Row"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Onecast.Text.ListTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_saved_silence" />
+
+                <TextView
+                    android:id="@+id/silence_value"
+                    style="@style/Onecast.Text.ListSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/appPrimaryText" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/divider3"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="@dimen/gutter" />
+
+            <LinearLayout
+                android:id="@+id/streak_row"
+                style="@style/Onecast.Row"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Onecast.Text.ListTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stats_streak" />
+
+                <TextView
+                    android:id="@+id/streak_value"
+                    style="@style/Onecast.Text.ListSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/appPrimaryText" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Onecast.Text.Subheader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="8dp"
+                android:text="@string/stats_top_podcasts" />
+
+            <LinearLayout
+                android:id="@+id/top_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout
+        android:id="@+id/empty_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="48dp"
+        android:visibility="gone">
+
+        <TextView
+            style="?attr/onecastHeadlineStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/stats_empty" />
+
+        <TextView
+            style="@style/Onecast.Text.Body.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="@string/stats_empty_hint" />
+    </LinearLayout>
+    </FrameLayout>
+</dev.oneuiproject.oneui.layout.ToolbarLayout>

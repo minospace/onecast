@@ -78,6 +78,28 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/settings_section_new_episodes">
+
+        <SwitchPreferenceCompat
+            app:key="background_refresh"
+            app:title="@string/settings_background_refresh_title"
+            app:summary="@string/settings_background_refresh_summary"
+            app:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <!-- Information only. Stays "experimental" in stable releases too: it's never been tested in a car. -->
+    <PreferenceCategory app:title="@string/settings_section_car">
+
+        <Preference
+            app:key="android_auto_info"
+            app:title="@string/settings_android_auto_title"
+            app:summary="@string/settings_android_auto_summary"
+            app:selectable="false"
+            app:persistent="false" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/settings_section_appearance">
 
         <SwitchPreferenceCompat
@@ -86,11 +108,24 @@
             app:summary="@string/settings_material3_summary"
             app:defaultValue="false" />
 
+        <!-- Opens ui/ColorThemeDialog, which stores the choice. -->
+        <be.miro.onecast.ui.AccentPreference
+            app:key="color_theme"
+            app:title="@string/settings_color_theme_title"
+            app:persistent="false" />
+
+        <!-- Material 3 theme only: One UI has a + on the toolbar instead. -->
         <SwitchPreferenceCompat
-            app:key="expressive_color"
-            app:title="@string/settings_expressive_title"
-            app:summary="@string/settings_expressive_summary"
-            app:defaultValue="false" />
+            app:key="show_add_button"
+            app:title="@string/settings_add_button_title"
+            app:summary="@string/settings_add_button_summary"
+            app:defaultValue="true" />
+
+        <SwitchPreferenceCompat
+            app:key="tint_now_playing"
+            app:title="@string/settings_tint_player_title"
+            app:summary="@string/settings_tint_player_summary"
+            app:defaultValue="true" />
 
         <be.miro.onecast.ui.AccentListPreference
             app:key="cover_shape"

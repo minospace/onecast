@@ -56,17 +56,23 @@ class AppSettings(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean(KEY_AMOLED_BLACK, false)
 
     /**
-     * Draw the accent in the Material 3 Expressive palette instead of the One UI signature blue.
-     * On Android 12+ that palette is derived from the wallpaper; below it falls back to the M3
-     * baseline. Surfaces stay the design system's neutrals either way — only the accent moves.
+     * The app's colour, a [be.miro.onecast.ui.ColorTheme] key. Until the user picks one it's blue, or
+     * the wallpaper's colours with the Material 3 theme or the old "Material You colours" switch
+     * (which this replaced) on.
      */
-    val expressiveColor: Boolean
-        get() = prefs.getBoolean(KEY_EXPRESSIVE_COLOR, false)
+    var colorTheme: String
+        get() = prefs.getString(KEY_COLOR_THEME, null)
+            ?: if (material3Theme || prefs.getBoolean(KEY_EXPRESSIVE_COLOR, false)) COLOR_DYNAMIC else COLOR_BLUE
+        set(value) = prefs.edit().putString(KEY_COLOR_THEME, value).apply()
+
+    /** Wash the full player's background with the cover's main colour. Off, it's the plain page. */
+    val tintNowPlaying: Boolean
+        get() = prefs.getBoolean(KEY_TINT_NOW_PLAYING, true)
 
     /**
-     * Swap the One UI 9 Style look for the Material 3 design system: M3 colour roles (from the
-     * wallpaper on Android 12+) for the page, cards, text and accent, and the M3 corner scale. See
-     * ui/ExpressiveTheme. Supersedes [expressiveColor], whose accent it already includes.
+     * Swap the One UI 9 Style look for the Material 3 design system: M3 colour roles (of the
+     * [colorTheme]) for the page, cards, text and accent, and the M3 corner scale. See
+     * ui/ExpressiveTheme.
      */
     val material3Theme: Boolean
         get() = prefs.getBoolean(KEY_MATERIAL3_THEME, false)
@@ -77,6 +83,13 @@ class AppSettings(private val prefs: SharedPreferences) {
      */
     val coverShape: String
         get() = prefs.getString(KEY_COVER_SHAPE, null) ?: "default"
+
+    /**
+     * Show the Material 3 theme's floating "Add podcast" button on the home screen. Off, adding a
+     * podcast is in the More options menu instead.
+     */
+    val showAddButton: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_ADD_BUTTON, true)
 
     /** Draw playback progress (player seek bar, mini-player) as the wavy M3 Expressive indicator. */
     val wavyProgress: Boolean
@@ -123,6 +136,10 @@ class AppSettings(private val prefs: SharedPreferences) {
     val includeBetaUpdates: Boolean
         get() = prefs.getBoolean(KEY_BETA_UPDATES, false)
 
+    /** Refresh feeds once a day while the app is closed (see `refresh/FeedRefreshWorker`). */
+    val backgroundRefresh: Boolean
+        get() = prefs.getBoolean(KEY_BACKGROUND_REFRESH, true)
+
     private fun observeBoolean(key: String, read: () -> Boolean): Flow<Boolean> = callbackFlow {
         trySend(read())
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
@@ -142,17 +159,26 @@ class AppSettings(private val prefs: SharedPreferences) {
         const val KEY_REWIND_SECONDS = "rewind_seconds"
         const val KEY_FORWARD_SECONDS = "forward_seconds"
         const val KEY_AMOLED_BLACK = "amoled_black"
-        const val KEY_EXPRESSIVE_COLOR = "expressive_color"
+        const val KEY_COLOR_THEME = "color_theme"
+        const val KEY_TINT_NOW_PLAYING = "tint_now_playing"
+
+        /** No longer set, only read: installs and backups from before [colorTheme]. */
+        private const val KEY_EXPRESSIVE_COLOR = "expressive_color"
         const val KEY_MATERIAL3_THEME = "material3_theme"
         const val KEY_PLAYBACK_SPEEDS = "playback_speeds"
         const val KEY_COVER_SHAPE = "cover_shape"
+        const val KEY_SHOW_ADD_BUTTON = "show_add_button"
         const val KEY_WAVY_PROGRESS = "wavy_progress"
+        const val KEY_BACKGROUND_REFRESH = "background_refresh"
         const val KEY_CHECK_UPDATES = "check_updates"
         const val KEY_BETA_UPDATES = "beta_updates"
         const val KEY_PLAYBACK_SPEED = "playback_speed"
         const val KEY_SKIP_SILENCE = "skip_silence"
         const val KEY_VOLUME_BOOST = "volume_boost"
         const val KEY_SLEEP_SHAKE = "sleep_timer_shake"
+
+        const val COLOR_BLUE = "blue"
+        const val COLOR_DYNAMIC = "dynamic"
 
         const val DEFAULT_REWIND_SECONDS = 15
         const val DEFAULT_FORWARD_SECONDS = 30

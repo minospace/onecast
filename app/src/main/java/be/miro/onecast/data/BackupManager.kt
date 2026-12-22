@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Writes the library to a portable JSON file and reads one back.
  *
  * A backup holds what can't be fetched again: the subscribed feeds, which episodes are played or
- * part-way through, the Up Next order, and the settings. Episodes are keyed by feed URL + guid
+ * part-way through, the Up Next order, the listening stats, and the settings. Episodes are keyed by feed URL + guid
  * (database ids mean nothing on another install), and each stateful episode carries enough of its
  * feed metadata to be recreated even before its feed has been refreshed — or after the feed has
  * dropped it. Untouched episodes are left out; the next refresh brings them back.
@@ -96,6 +96,7 @@ class BackupManager(
                     .put("playbackSpeed", podcast.playbackSpeed.toDouble())
                     .put("skipIntroSeconds", podcast.skipIntroSeconds)
                     .put("skipOutroSeconds", podcast.skipOutroSeconds)
+                    .put("notifyNewEpisodes", podcast.notifyNewEpisodes)
                     .put("episodes", episodesJson),
             )
         }
@@ -113,7 +114,25 @@ class BackupManager(
             .put("exportedAt", System.currentTimeMillis())
             .put("podcasts", podcastsJson)
             .put("queue", queueJson)
+            .put("listening", buildListening())
             .put(KEY_SETTINGS, buildSettings())
+    }
+
+    private suspend fun buildListening(): JSONArray {
+        val json = JSONArray()
+        for (row in database.listeningDao().getAll()) {
+            json.put(
+                JSONObject()
+                    .put("day", row.day)
+                    .put("feedUrl", row.feedUrl)
+                    .put("title", row.title)
+                    .putOpt("artworkUrl", row.artworkUrl)
+                    .put("listenedMs", row.listenedMs)
+                    .put("speedSavedMs", row.speedSavedMs)
+                    .put("silenceSavedMs", row.silenceSavedMs),
+            )
+        }
+        return json
     }
 
     /** Each preference as `{type, value}`, so it reads back as the same type it was written. */
@@ -163,6 +182,10 @@ class BackupManager(
                     if (existing.isLocal) continue
                     if (existing.reverseQueue != reverse) podcastDao.setReverseQueue(existing.id, reverse)
                     podcastDao.setPlaybackSettings(existing.id, speed, intro, outro)
+                    // Older backups don't say: leave the choice made here alone.
+                    if (p.has("notifyNewEpisodes")) {
+                        podcastDao.setNotifyNewEpisodes(existing.id, p.optBoolean("notifyNewEpisodes"))
+                    }
                     existing.id
                 } else {
                     added++
@@ -179,6 +202,7 @@ class BackupManager(
                             playbackSpeed = speed,
                             skipIntroSeconds = intro,
                             skipOutroSeconds = outro,
+                            notifyNewEpisodes = p.optBoolean("notifyNewEpisodes"),
                         ),
                     )
                 }
@@ -226,6 +250,23 @@ class BackupManager(
                 val episodeId = episodeDao.idForGuid(podcastId, q.optString("guid")) ?: continue
                 queueDao.insert(QueueItem(episodeId, position)) // IGNORE: already queued stays put
                 position += QUEUE_STEP
+            }
+
+            val listeningJson = root.optJSONArray("listening") ?: JSONArray()
+            for (i in 0 until listeningJson.length()) {
+                val l = listeningJson.optJSONObject(i) ?: continue
+                val feedUrl = l.optString("feedUrl").takeIf { it.isNotBlank() } ?: continue
+                database.listeningDao().merge(
+                    ListeningDay(
+                        day = l.optLong("day"),
+                        feedUrl = feedUrl,
+                        title = l.optString("title").ifBlank { feedUrl },
+                        artworkUrl = l.optStringOrNull("artworkUrl"),
+                        listenedMs = l.optLong("listenedMs").coerceAtLeast(0),
+                        speedSavedMs = l.optLong("speedSavedMs").coerceAtLeast(0),
+                        silenceSavedMs = l.optLong("silenceSavedMs").coerceAtLeast(0),
+                    ),
+                )
             }
         }
         return ImportResult(added, total, restored)

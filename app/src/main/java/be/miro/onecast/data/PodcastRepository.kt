@@ -28,6 +28,7 @@ class PodcastRepository(
     private val podcastDao: PodcastDao,
     private val episodeDao: EpisodeDao,
     private val queueDao: QueueDao,
+    private val listeningDao: ListeningDao,
     private val downloadStore: DownloadStore,
     private val localStore: LocalMediaStore,
     private val httpClient: OkHttpClient = OkHttpClient(),
@@ -82,12 +83,16 @@ class PodcastRepository(
         return podcastId
     }
 
-    /** Re-fetch a subscribed feed and add any new episodes. */
-    suspend fun refresh(podcastId: Long) {
-        val podcast = podcastDao.getById(podcastId) ?: return
+    /**
+     * Re-fetch a subscribed feed and add any new episodes. Returns the ones that are news to the
+     * user: not the back catalogue a first fetch brings in, nor old episodes reappearing because
+     * the feed moved host and changed every guid.
+     */
+    suspend fun refresh(podcastId: Long): List<Episode> {
+        val podcast = podcastDao.getById(podcastId) ?: return emptyList()
         // A user-created podcast has no feed behind it; its episodes only change when the user
         // adds or removes files.
-        if (podcast.isLocal) return
+        if (podcast.isLocal) return emptyList()
         // Never refreshed (just restored from a backup, or a refresh whose write failed): the HTTP
         // cache may still hold this feed from before, and a 304 would then leave the podcast with
         // only the episodes the backup carried. Parse it in full once.
@@ -95,32 +100,50 @@ class PodcastRepository(
         if (parsed == null) {
             // Unchanged since the last fetch: nothing new to write.
             podcastDao.setLastRefreshed(podcastId, System.currentTimeMillis())
-            return
+            return emptyList()
         }
+        val newestBefore = episodeDao.maxPubDate(podcastId)
         updatePodcastFromFeed(podcast, parsed)
-        insertNewEpisodes(podcastId, parsed)
+        val inserted = insertNewEpisodes(podcastId, parsed)
+        if (podcast.lastRefreshed == 0L || newestBefore == null) return emptyList()
+        // An episode without a date can't be told apart from an old one; count it as new.
+        return inserted.filter { it.pubDate > newestBefore || it.pubDate <= 0 }
     }
 
-    /** Refresh subscribed feeds not refreshed within [maxAgeMs] (default 30 min); broken feeds are skipped. */
-    suspend fun refreshStalePodcasts(maxAgeMs: Long = 30 * 60 * 1000L) {
+    /**
+     * Refresh subscribed feeds not refreshed within [maxAgeMs] (default 30 min); broken feeds are
+     * skipped. [onNewEpisodes] hears about each feed's new episodes as soon as they're in, so a pass
+     * that's cut short has still reported everything it stored. Returns false when there were feeds
+     * to fetch and not one of them could be (no working connection, most likely).
+     */
+    suspend fun refreshStalePodcasts(
+        maxAgeMs: Long = 30 * 60 * 1000L,
+        onNewEpisodes: suspend (podcastId: Long, episodes: List<Episode>) -> Unit = { _, _ -> },
+    ): Boolean {
         // Called from every home-screen resume; a second resume while the first pass is still
         // working through the feeds would otherwise re-download each one it hasn't reached yet.
-        if (!staleRefresh.tryLock()) return
+        if (!staleRefresh.tryLock()) return true
+        var succeeded = 0
+        var failed = 0
         try {
             val now = System.currentTimeMillis()
             for (podcast in podcastDao.getAll()) {
                 if (podcast.isLocal) continue
                 if (now - podcast.lastRefreshed < maxAgeMs) continue
                 try {
-                    refresh(podcast.id)
+                    val new = refresh(podcast.id)
+                    succeeded++
+                    if (new.isNotEmpty()) onNewEpisodes(podcast.id, new)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    failed++
                 }
             }
         } finally {
             staleRefresh.unlock()
         }
+        return failed == 0 || succeeded > 0
     }
 
     /** Unsubscribing throws away the episode rows, so their downloaded files go with them. */
@@ -411,6 +434,53 @@ class PodcastRepository(
     suspend fun setPlaybackSettings(podcastId: Long, speed: Float, introSeconds: Int, outroSeconds: Int) =
         podcastDao.setPlaybackSettings(podcastId, speed, introSeconds.coerceAtLeast(0), outroSeconds.coerceAtLeast(0))
 
+    suspend fun setNotifyNewEpisodes(podcastId: Long, notify: Boolean) =
+        podcastDao.setNotifyNewEpisodes(podcastId, notify)
+
+    // ── Media library (Android Auto, voice) ────────────────────────────────
+
+    suspend fun getPodcastsByTitle(): List<Podcast> = podcastDao.getAllByTitle()
+    suspend fun getQueue(): List<EpisodeWithPodcast> = queueDao.getQueue()
+    suspend fun getDownloads(): List<EpisodeWithPodcast> = episodeDao.getDownloadedWithPodcast()
+
+    /** Part of a podcast's episodes, in the order its screen lists them. */
+    suspend fun getEpisodePage(podcast: Podcast, includePlayed: Boolean, limit: Int, offset: Int): List<Episode> =
+        episodeDao.pageForPodcast(podcast.id, includePlayed, oldestFirst = podcast.isLocal, limit, offset)
+
+    suspend fun searchPodcasts(query: String): List<Podcast> = podcastDao.search(likePattern(query))
+    suspend fun searchEpisodes(query: String, limit: Int): List<EpisodeWithPodcast> =
+        episodeDao.search(likePattern(query), limit)
+
+    suspend fun firstEpisodeToPlay(podcast: Podcast): Episode? =
+        episodeDao.firstToPlay(podcast.id, oldestFirst = podcast.isLocal)
+
+    /** A LIKE pattern matching [query] anywhere, with its own wildcards taken literally. */
+    private fun likePattern(query: String): String =
+        "%" + query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+    // ── Listening stats ────────────────────────────────────────────────────
+
+    fun observeListeningDays(): Flow<List<DayTotal>> = listeningDao.observeDays().distinctUntilChanged()
+    fun observeTopPodcasts(limit: Int): Flow<List<PodcastTotal>> =
+        listeningDao.observeTopPodcasts(limit).distinctUntilChanged()
+
+    /** Adds a stretch of listening to [episodeId]'s podcast on [day]. */
+    suspend fun recordListening(
+        episodeId: Long,
+        day: Long,
+        listenedMs: Long,
+        speedSavedMs: Long,
+        silenceSavedMs: Long,
+    ) {
+        val podcast = episodeDao.getById(episodeId)?.let { podcastDao.getById(it.podcastId) } ?: return
+        listeningDao.add(
+            ListeningDay(
+                day, podcast.feedUrl, podcast.title, podcast.artworkUrl,
+                listenedMs, speedSavedMs, silenceSavedMs,
+            ),
+        )
+    }
+
     suspend fun setPlayed(episodeId: Long, played: Boolean) = episodeDao.setPlayed(episodeId, played)
 
     /**
@@ -489,7 +559,7 @@ class PodcastRepository(
         )
     }
 
-    private suspend fun insertNewEpisodes(podcastId: Long, parsed: ParsedFeed) {
+    private suspend fun insertNewEpisodes(podcastId: Long, parsed: ParsedFeed): List<Episode> {
         val episodes = parsed.episodes.map { e ->
             Episode(
                 podcastId = podcastId,
@@ -511,7 +581,7 @@ class PodcastRepository(
         }
         // IGNORE conflicts on (podcastId, guid) → only genuinely new episodes are added; ones that
         // already existed (e.g. from before chapter/image support) get that info backfilled.
-        episodeDao.insertAndBackfill(podcastId, episodes)
+        return episodeDao.insertAndBackfill(podcastId, episodes)
     }
 
     private companion object {

@@ -17,6 +17,6 @@
     android:drawableStart="@drawable/m3_radio"
     android:drawablePadding="16dp"
     android:textSize="16sp"
-    android:textColor="@color/m3_on_surface"
+    android:textColor="?attr/m3OnSurface"
     android:textAlignment="viewStart"
     android:ellipsize="marquee" />

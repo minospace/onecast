@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 theme: a checkable menu item shows a check when on and nothing when off (in place of
-     One UI's radio circles). -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true" android:drawable="@drawable/m3_menu_check_on" />
-    <item android:drawable="@drawable/m3_menu_check_off" />
-</selector>

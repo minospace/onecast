@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One action on the toolbar plus More options, as the design system allows at most two trailing
-     buttons; Downloads and Settings live in the More menu. -->
+     buttons; Downloads, Listening stats and Settings live in the More menu. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -17,6 +17,12 @@
         android:icon="@drawable/ic_download"
         android:title="@string/action_downloads"
         app:iconTint="?attr/colorControlNormal"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_stats"
+        android:icon="@drawable/ic_stats"
+        android:title="@string/stats_title"
         app:showAsAction="never" />
 
     <item

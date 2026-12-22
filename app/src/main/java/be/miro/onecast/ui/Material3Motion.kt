@@ -77,11 +77,25 @@ internal object Material3Motion {
         }
     }
 
+    /** The side on which a button of a connected pair meets the other one. */
+    enum class Seam { START, END }
+
     /** Corner motion of one button: resting shape, pressed squish, and state-driven rest changes. */
     class Shape(private val view: View, private val drawable: GradientDrawable) {
         private var radius = Float.NaN
         private var pressed = false
         private var animator: ValueAnimator? = null
+
+        /** Set for a button of a connected pair: its corners on that side stay small. */
+        var seam: Seam? = null
+            set(value) {
+                field = value
+                // Half the height is only known once laid out, and which side is which only then too.
+                view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                    if (bottom - top != oldBottom - oldTop && !pressed) set(rest())
+                }
+                if (view.height > 0) set(rest())
+            }
 
         /** Resting radius in px; null is a pill (half the height). */
         private var restRadius: Float? = null
@@ -131,7 +145,20 @@ internal object Material3Motion {
 
         private fun set(value: Float) {
             radius = value.coerceAtLeast(0f)
-            drawable.cornerRadius = radius
+            val seam = seam
+            if (seam == null) {
+                drawable.cornerRadius = radius
+                return
+            }
+            // Never more than half the drawn height: past that, all four corners get scaled down
+            // together and the small ones would shrink with the round ones.
+            val drawn = drawable.bounds.height().takeIf { it > 0 } ?: view.height
+            val outer = radius.coerceAtMost(drawn / 2f)
+            val inner = dp(8f).coerceAtMost(outer)
+            val seamOnLeft = (seam == Seam.START) == (view.layoutDirection == View.LAYOUT_DIRECTION_LTR)
+            val left = if (seamOnLeft) inner else outer
+            val right = if (seamOnLeft) outer else inner
+            drawable.cornerRadii = floatArrayOf(left, left, right, right, right, right, left, left)
         }
     }
 

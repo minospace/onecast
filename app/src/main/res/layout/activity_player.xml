@@ -124,11 +124,27 @@
         android:gravity="center"
         android:orientation="horizontal">
 
+        <!-- Says what's left while the timer runs; the moon icon alone wouldn't say it's on. -->
+        <Button
+            android:id="@+id/player_sleep_timer"
+            style="?attr/onecastChipPairStartStyle"
+            android:layout_width="wrap_content"
+            android:drawableStart="@drawable/ic_bedtime"
+            android:text="@string/sleep_timer" />
+
+        <Button
+            android:id="@+id/player_up_next"
+            style="?attr/onecastChipPairEndStyle"
+            android:layout_width="wrap_content"
+            android:drawableStart="@drawable/ic_queue"
+            android:text="@string/action_queue" />
+
+        <!-- What this episode has on offer comes and goes, so it follows the two that are always there. -->
         <Button
             android:id="@+id/player_chapter"
             style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginStart="8dp"
             android:drawableStart="@drawable/ic_chapters"
             android:ellipsize="end"
             android:maxWidth="200dp"
@@ -140,7 +156,7 @@
             android:id="@+id/player_video_toggle"
             style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginStart="8dp"
             android:drawableStart="@drawable/ic_video"
             android:text="@string/video_show"
             android:visibility="gone"
@@ -150,27 +166,11 @@
             android:id="@+id/player_transcript"
             style="?attr/onecastChipStyle"
             android:layout_width="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginStart="8dp"
             android:drawableStart="@drawable/ic_transcript"
             android:text="@string/transcript"
             android:visibility="gone"
             tools:visibility="visible" />
-
-        <!-- Says what's left while the timer runs; the moon icon alone wouldn't say it's on. -->
-        <Button
-            android:id="@+id/player_sleep_timer"
-            style="?attr/onecastChipStyle"
-            android:layout_width="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:drawableStart="@drawable/ic_bedtime"
-            android:text="@string/sleep_timer" />
-
-        <Button
-            android:id="@+id/player_up_next"
-            style="?attr/onecastChipStyle"
-            android:layout_width="wrap_content"
-            android:drawableStart="@drawable/ic_queue"
-            android:text="@string/action_queue" />
     </LinearLayout>
     </HorizontalScrollView>
 
@@ -255,18 +255,15 @@
 
         <Button
             android:id="@+id/player_speed"
-            style="?attr/onecastButtonTonalStyle"
+            style="?attr/onecastButtonPairStartStyle"
             android:layout_width="wrap_content"
-            android:minWidth="88dp"
             android:text="1.0×" />
 
         <Button
             android:id="@+id/player_mark_played"
-            style="?attr/onecastButtonTonalStyle"
+            style="?attr/onecastButtonPairEndStyle"
             android:layout_width="wrap_content"
-            android:layout_marginStart="12dp"
             android:drawableStart="@drawable/ic_check"
-            android:drawablePadding="8dp"
             android:text="@string/mark_played" />
     </LinearLayout>
 </be.miro.onecast.ui.player.DragInterceptLayout>

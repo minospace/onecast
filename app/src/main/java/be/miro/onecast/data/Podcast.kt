@@ -41,4 +41,6 @@ data class Podcast(
     val skipIntroSeconds: Int = 0,
     /** Seconds cut from the end of every episode (a recurring outro or ad); 0 cuts nothing. */
     val skipOutroSeconds: Int = 0,
+    /** Notify when the background refresh finds a new episode (see `refresh/FeedRefreshWorker`). */
+    val notifyNewEpisodes: Boolean = false,
 )

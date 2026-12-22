@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Menu items fade in over 250ms each, staggered ~35ms apart, so a 7-item menu finishes as the
-     surface does (500ms). -->
-<layoutAnimation xmlns:android="http://schemas.android.com/apk/res/android"
-    android:animation="@anim/m3_menu_item_enter"
-    android:animationOrder="normal"
-    android:delay="0.14" />

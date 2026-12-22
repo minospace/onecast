@@ -18,7 +18,7 @@
                 <shape android:shape="oval"><solid android:color="@android:color/transparent" /></shape>
             </item>
             <item android:width="16dp" android:height="16dp" android:gravity="center">
-                <shape android:shape="oval"><solid android:color="@color/m3_outline" /></shape>
+                <shape android:shape="oval"><solid android:color="?attr/m3Outline" /></shape>
             </item>
         </layer-list>
     </item>

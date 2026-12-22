@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 menu, opening: the surface unrolls from its top edge over 500ms (emphasized). The
-     items fade in one after another on their own (m3_menu_items). -->
+<!-- Material 3 menu, opening: grows the last bit out of its top edge as it fades in. Quick (120ms),
+     so the menu is there the moment it's asked for. -->
 <set xmlns:android="http://schemas.android.com/apk/res/android">
     <scale
-        android:duration="500"
-        android:fromXScale="1"
-        android:fromYScale="0.35"
+        android:duration="120"
+        android:fromXScale="0.94"
+        android:fromYScale="0.88"
         android:interpolator="@interpolator/m3_emphasized_decelerate"
         android:pivotX="50%"
         android:pivotY="0%"
         android:toXScale="1"
         android:toYScale="1" />
     <alpha
-        android:duration="50"
+        android:duration="60"
         android:fromAlpha="0"
         android:interpolator="@android:anim/linear_interpolator"
         android:toAlpha="1" />

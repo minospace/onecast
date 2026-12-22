@@ -8,7 +8,7 @@
         <item android:id="@id/m3_shape">
             <shape android:shape="rectangle">
                 <corners android:radius="999dp" />
-                <solid android:color="@color/m3_surface_container_high" />
+                <solid android:color="?attr/m3SurfaceContainerHigh" />
             </shape>
         </item>
     </ripple>

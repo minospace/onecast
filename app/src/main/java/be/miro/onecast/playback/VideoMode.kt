@@ -48,11 +48,7 @@ object VideoMode {
         startPositionMs: Long,
         preloadVideo: Boolean,
     ) {
-        showing = false
-        videoFailed = false
-        failureUnreported = false
-        val loadVideo = episode.hasVideo && preloadVideo
-        setVideoTrackEnabled(player, loadVideo)
+        val loadVideo = startFresh(player, episode.hasVideo, preloadVideo)
         player.setMediaItem(
             MediaItems.fromEpisode(episode, podcast, loadVideo),
             startPositionMs.coerceAtLeast(0),
@@ -65,10 +61,20 @@ object VideoMode {
      * `PlaybackService.syncUpNext`): the same fresh start as [load], without reloading anything.
      */
     fun advanced(player: Player, item: MediaItem, preloadVideo: Boolean) {
+        startFresh(player, MediaItems.hasVideo(item), preloadVideo)
+    }
+
+    /**
+     * Back to audio for an episode about to be played, forgetting any video trouble with the last
+     * one. Returns whether to load its video along (see [MediaItems.fromEpisode]).
+     */
+    fun startFresh(player: Player, hasVideo: Boolean, preloadVideo: Boolean): Boolean {
         showing = false
         videoFailed = false
         failureUnreported = false
-        setVideoTrackEnabled(player, MediaItems.hasVideo(item) && preloadVideo)
+        val loadVideo = hasVideo && preloadVideo
+        setVideoTrackEnabled(player, loadVideo)
+        return loadVideo
     }
 
     /** Start watching (or stop) whatever is loaded, loading the video part if it isn't already. */

@@ -59,6 +59,19 @@ interface PodcastDao {
     )
     suspend fun setPlaybackSettings(id: Long, speed: Float, introSeconds: Int, outroSeconds: Int)
 
+    @Query("UPDATE podcasts SET notifyNewEpisodes = :notify WHERE id = :id")
+    suspend fun setNotifyNewEpisodes(id: Long, notify: Boolean)
+
+    /** Podcasts whose title or author contains [pattern], a LIKE pattern escaped with `\\`. */
+    @Query(
+        "SELECT * FROM podcasts WHERE title LIKE :pattern ESCAPE '\\' OR author LIKE :pattern ESCAPE '\\' " +
+            "ORDER BY title COLLATE NOCASE ASC",
+    )
+    suspend fun search(pattern: String): List<Podcast>
+
+    @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE ASC")
+    suspend fun getAllByTitle(): List<Podcast>
+
     @Query("DELETE FROM podcasts WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

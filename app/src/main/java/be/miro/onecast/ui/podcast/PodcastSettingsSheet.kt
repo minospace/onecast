@@ -1,30 +1,35 @@
 package be.miro.onecast.ui.podcast
 
-import be.miro.onecast.ui.Material3
+import android.Manifest
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.os.bundleOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import be.miro.onecast.R
+import be.miro.onecast.appSettings
 import be.miro.onecast.data.Podcast
 import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.databinding.SheetPodcastSettingsBinding
 import be.miro.onecast.podcastRepository
+import be.miro.onecast.refresh.EpisodeNotifications
 import be.miro.onecast.ui.AmoledTheme
 import be.miro.onecast.ui.DesignTokens
 import be.miro.onecast.ui.DialogBuilder
+import be.miro.onecast.ui.Material3
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
 
 /**
- * A podcast's own playback settings: its speed, how much of a recurring intro and outro to skip, and
- * the reverse Up Next order. Each change is saved as it's made, and the playback service follows the
+ * A podcast's own settings: new-episode notifications, its speed, how much of a recurring intro and
+ * outro to skip, and the reverse Up Next order. Each change is saved as it's made, and the playback service follows the
  * podcast row, so it applies to an episode that's already playing.
  */
 class PodcastSettingsSheet : BottomSheetDialogFragment() {
@@ -34,6 +39,9 @@ class PodcastSettingsSheet : BottomSheetDialogFragment() {
 
     private val podcastId: Long get() = requireArguments().getLong(ARG_PODCAST_ID)
     private var podcast: Podcast? = null
+
+    private val requestNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { turnOnNotifications() }
 
     override fun getTheme(): Int = R.style.Onecast_BottomSheetDialog
 
@@ -51,6 +59,18 @@ class PodcastSettingsSheet : BottomSheetDialogFragment() {
             dialog?.window?.navigationBarColor = Color.BLACK
         } else {
             dialog?.window?.navigationBarColor = DesignTokens.surfaceRaised(requireContext())
+        }
+        binding.settingsNotify.setOnClickListener {
+            val p = podcast ?: return@setOnClickListener
+            when {
+                p.notifyNewEpisodes -> save { it.setNotifyNewEpisodes(p.id, false) }
+                // Answered without a dialog once the user has said no for good; either way
+                // turnOnNotifications looks at what's actually allowed.
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !EpisodeNotifications.areAllowed(requireContext()) ->
+                    requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> turnOnNotifications()
+            }
         }
         binding.settingsSpeed.setOnClickListener { pickSpeed() }
         binding.settingsIntro.setOnClickListener { pickSkip(intro = true) }
@@ -81,6 +101,18 @@ class PodcastSettingsSheet : BottomSheetDialogFragment() {
 
     private fun render(p: Podcast) {
         binding.settingsPodcastName.text = p.title
+        // A podcast built from the user's own files has no feed that could bring anything new.
+        binding.settingsNotify.visibility = if (p.isLocal) View.GONE else View.VISIBLE
+        binding.settingsNotifySwitch.isChecked = p.notifyNewEpisodes
+        binding.settingsNotifySummary.setText(
+            when {
+                p.notifyNewEpisodes && !requireContext().appSettings.backgroundRefresh ->
+                    R.string.podcast_settings_notify_refresh_off
+                p.notifyNewEpisodes && !EpisodeNotifications.areAllowed(requireContext()) ->
+                    R.string.podcast_settings_notify_blocked
+                else -> R.string.podcast_settings_notify_summary
+            },
+        )
         binding.settingsSpeedValue.text = if (p.playbackSpeed > 0f) {
             formatSpeed(p.playbackSpeed)
         } else {
@@ -90,6 +122,23 @@ class PodcastSettingsSheet : BottomSheetDialogFragment() {
         binding.settingsIntroValue.text = skipLabel(p.skipIntroSeconds, intro = true)
         binding.settingsOutroValue.text = skipLabel(p.skipOutroSeconds, intro = false)
         binding.settingsReverseSwitch.isChecked = p.reverseQueue
+    }
+
+    /** Turns them on, or explains where to allow them first when the system would swallow them. */
+    private fun turnOnNotifications() {
+        val context = context ?: return
+        if (EpisodeNotifications.areAllowed(context)) {
+            save { it.setNotifyNewEpisodes(podcastId, true) }
+            return
+        }
+        DialogBuilder(context)
+            .setTitle(R.string.new_episodes_blocked_title)
+            .setMessage(R.string.new_episodes_blocked_message)
+            .setPositiveButton(R.string.new_episodes_blocked_confirm) { _, _ ->
+                startActivity(EpisodeNotifications.settingsIntent(context))
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun skipLabel(seconds: Int, intro: Boolean): String = when {

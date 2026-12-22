@@ -12,11 +12,11 @@ import be.miro.onecast.appSettings
  *
  *  - **Material 3 theme** (Settings → "Material 3 theme"): the Material 3 design system in place of
  *    One UI 9 Style — M3 colour roles for the page, cards, text, dividers and accent, and the M3
- *    corner scale (`ThemeOverlay.Onecast.Material3`). On Android 12+ the colours come from the
- *    wallpaper. It includes the accent below, so it supersedes it.
- *  - **Material You colours** (Settings → "Material You colours"): only the *accent* moves to the
- *    Material 3 Expressive palette; the page and group surfaces stay the design system's neutrals
- *    (`ThemeOverlay.Onecast.Expressive`).
+ *    corner scale (`ThemeOverlay.Onecast.Material3`).
+ *  - **Colour theme** (Settings → "Colour theme", [ColorTheme]): under One UI only the *accent*
+ *    changes and the page and group surfaces stay the design system's neutrals
+ *    (`ThemeOverlay.Onecast.Color.*`); under Material 3 it's every colour role
+ *    (`ThemeOverlay.Onecast.Material3.Color.*`).
  *
  * Both compose with [AmoledTheme]. Everything that varies is reachable through theme attributes
  * (`?attr/colorPrimary`, `?attr/appPrimaryText`, `?attr/appSurface` … see attrs.xml and
@@ -26,10 +26,6 @@ import be.miro.onecast.appSettings
  */
 object ExpressiveTheme {
 
-    /** True when the accent is Material You — on its own, or as part of the Material 3 theme. */
-    fun isActive(context: Context): Boolean =
-        context.appSettings.expressiveColor || isMaterial3(context)
-
     /** True when the user switched the whole app to the Material 3 theme. */
     fun isMaterial3(context: Context): Boolean = context.appSettings.material3Theme
 
@@ -37,17 +33,16 @@ object ExpressiveTheme {
      * Identifies the look [apply] gives an activity, so a screen in the back stack can tell it has
      * gone stale (`recreate()` from `onResume` when this differs from what it was created with).
      */
-    fun signature(context: Context): Int = when {
-        isMaterial3(context) -> 2
-        context.appSettings.expressiveColor -> 1
-        else -> 0
-    }
+    fun signature(context: Context): Int =
+        ColorTheme.current(context).ordinal * 2 + (if (isMaterial3(context)) 1 else 0)
 
-    /** Layer the chosen look over [activity]'s theme. No-op for the default One UI look. */
+    /** Layer the chosen look over [activity]'s theme. No-op for the default look, One UI in blue. */
     fun apply(activity: Activity) {
+        val colour = ColorTheme.current(activity)
         if (isMaterial3(activity)) {
             val theme = activity.theme
             theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3, true)
+            if (colour.material3Overlay != 0) theme.applyStyle(colour.material3Overlay, true)
             // The full player keeps its transparent window (it's dragged away to reveal the screen
             // behind), so only an opaque window takes the page colour.
             val translucent = TypedValue().let {
@@ -60,8 +55,9 @@ object ExpressiveTheme {
                 theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3_PureBlack, true)
                 if (!translucent) theme.applyStyle(R.style.ThemeOverlay_Onecast_Material3_PureBlack_Window, true)
             }
-        } else if (isActive(activity)) {
-            activity.setTheme(R.style.ThemeOverlay_Onecast_Expressive)
+        } else if (colour.accentOverlay != 0) {
+            activity.theme.applyStyle(R.style.ThemeOverlay_Onecast_Color, true)
+            activity.theme.applyStyle(colour.accentOverlay, true)
         }
     }
 

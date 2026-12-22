@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme: the end button of a connected pair, 40dp inside a 48dp touch target. The corners
+     here are for left-to-right; Material3Motion sets them for the actual direction and on press. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="4dp"
+    android:insetBottom="4dp">
+    <ripple android:color="?android:attr/colorControlHighlight">
+        <item android:id="@id/m3_shape">
+            <shape android:shape="rectangle">
+                <corners
+                    android:bottomLeftRadius="8dp"
+                    android:bottomRightRadius="20dp"
+                    android:topLeftRadius="8dp"
+                    android:topRightRadius="20dp" />
+                <solid android:color="@color/m3_pair_container" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

@@ -3,10 +3,11 @@
     <style name="AppTheme" parent="OneUITheme">
         <!-- Design-system accent: the blue fill (colorPrimary; appcompat/SESL tint switches, checkboxes
              and sliders from colorAccent/colorControlActivated) and the lighter-in-dark blue text. -->
-        <item name="colorPrimary">@color/app_primary</item>
-        <item name="colorAccent">@color/app_primary</item>
-        <item name="android:colorAccent">@color/app_primary</item>
-        <item name="colorControlActivated">@color/app_primary</item>
+        <item name="appAccent">@color/app_primary</item>
+        <item name="colorPrimary">?attr/appAccent</item>
+        <item name="colorAccent">?attr/appAccent</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="colorControlActivated">?attr/appAccent</item>
         <item name="appPrimaryText">@color/app_primary_text</item>
         <!-- One UI 9 Style tokens (see attrs.xml); ThemeOverlay.Onecast.Material3 re-points them. -->
         <item name="appPage">@color/app_content_background</item>
@@ -29,12 +30,38 @@
         <item name="appListInnerRadius">0dp</item>
         <item name="appListRowGap">0dp</item>
         <item name="appListDividers">true</item>
+        <!-- Material 3 roles, from the wallpaper unless a colour theme re-points them. Set here and
+             not in the Material 3 overlay, as SESL's shared menu layout names one in either look. -->
+        <item name="m3Surface">@color/m3_surface</item>
+        <item name="m3SurfaceContainerLow">@color/m3_surface_container_low</item>
+        <item name="m3SurfaceContainer">@color/m3_surface_container</item>
+        <item name="m3SurfaceContainerHigh">@color/m3_surface_container_high</item>
+        <item name="m3SurfaceContainerHighest">@color/m3_surface_container_highest</item>
+        <item name="m3Outline">@color/m3_outline</item>
+        <item name="m3OutlineVariant">@color/m3_outline_variant</item>
+        <item name="m3OnSurface">@color/m3_on_surface</item>
+        <item name="m3OnSurfaceVariant">@color/m3_on_surface_variant</item>
+        <item name="m3Primary">@color/m3_primary</item>
+        <item name="m3OnPrimary">@color/m3_on_primary</item>
+        <item name="m3PrimaryContainer">@color/m3_primary_container</item>
+        <item name="m3OnPrimaryContainer">@color/m3_on_primary_container</item>
+        <item name="m3SecondaryContainer">@color/m3_secondary_container</item>
+        <item name="m3OnSecondaryContainer">@color/m3_on_secondary_container</item>
+        <item name="m3InverseSurface">@color/m3_inverse_surface</item>
+        <item name="m3InverseOnSurface">@color/m3_inverse_on_surface</item>
+        <item name="m3InversePrimary">@color/m3_inverse_primary</item>
+        <item name="m3TertiaryFixedDim">@color/m3_tertiary_fixed_dim</item>
+        <item name="m3OnTertiaryFixed">@color/m3_on_tertiary_fixed</item>
+        <item name="m3StateLayer">@color/m3_state_layer</item>
         <!-- Components (see attrs.xml): the One UI 9 Style ones. -->
         <item name="onecastButtonFilledStyle">@style/Onecast.Button.Filled</item>
         <item name="onecastButtonTonalStyle">@style/Onecast.Button.Tonal</item>
         <item name="onecastButtonTextStyle">@style/Onecast.Button.Text</item>
         <item name="onecastChipStyle">@style/Onecast.Chip</item>
-        <item name="onecastTextFieldStyle">@style/Onecast.TextField</item>
+        <item name="onecastChipPairStartStyle">@style/Onecast.Chip.PairStart</item>
+        <item name="onecastChipPairEndStyle">@style/Onecast.Chip.PairEnd</item>
+        <item name="onecastButtonPairStartStyle">@style/Onecast.Button.Tonal.PairStart</item>
+        <item name="onecastButtonPairEndStyle">@style/Onecast.Button.Tonal.PairEnd</item>
         <item name="onecastSearchBarStyle">@style/Onecast.SearchBar</item>
         <item name="onecastLinearProgressStyle">?android:attr/progressBarStyleHorizontal</item>
         <item name="onecastHeadlineStyle">@style/Onecast.Text.Headline</item>
@@ -56,57 +83,79 @@
         <item name="android:navigationBarColor">@color/app_content_background</item>
     </style>
 
-    <!-- Opt-in Material 3 Expressive accent (Settings → "Material You colours"). Applied at runtime
-         with `Theme.applyStyle` by ui/ExpressiveTheme rather than declared in the manifest, so it
-         layers over whichever base theme an activity already has (AppTheme or PlayerTheme) without
-         needing an Expressive twin of each. Parent is empty on purpose: an overlay must contribute
-         only the handful of attributes below, not a whole theme's worth of defaults.
-
-         Accent attributes only. colorPrimaryDark is deliberately left alone — OneUITheme paints the
-         status bar from the window background, and tinting it here would put a wallpaper-coloured
-         band above the page. -->
-    <style name="ThemeOverlay.Onecast.Expressive" parent="">
-        <item name="colorPrimary">@color/app_primary_expressive</item>
-        <!-- appcompat/SESL tint their controls (switches, checkboxes, sliders, text-selection
-             handles) from colorAccent, not colorPrimary, so both have to move together or the
-             Settings switches would stay blue on an otherwise recoloured screen. -->
-        <item name="colorAccent">@color/app_primary_expressive</item>
-        <item name="android:colorAccent">@color/app_primary_expressive</item>
-        <item name="colorControlActivated">@color/app_primary_expressive</item>
-        <!-- M3 primary is tone 40 in light and tone 80 in dark, so it is readable as text too. -->
+    <!-- Colour themes (Settings → "Colour theme", ui/ColorTheme): each is an overlay in
+         themes_colors.xml that sets appAccent and appPrimaryText, layered on at runtime by
+         ui/ExpressiveTheme over whichever base theme the activity has (AppTheme or PlayerTheme).
+         Blue is AppTheme as it is and has none. This one is "Material You": the wallpaper's accent
+         on Android 12+, the M3 baseline below. -->
+    <style name="ThemeOverlay.Onecast.Color.Dynamic" parent="">
+        <item name="appAccent">@color/app_primary_expressive</item>
+        <!-- M3 primary is tone 40 in light and tone 80 in dark, so it is readable as text too, but
+             in dark it needs dark content on it. -->
         <item name="appPrimaryText">@color/app_primary_expressive</item>
+        <item name="appOnPrimary">@color/m3_on_primary</item>
+    </style>
+
+    <!-- Goes with every One UI colour theme: the places where SESL has its own blue instead of
+         following colorPrimary. -->
+    <style name="ThemeOverlay.Onecast.Color" parent="">
+        <!-- Checked menu items and dialog buttons. (The status bar has its own colour.) -->
+        <item name="colorPrimaryDark">?attr/appPrimaryText</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Onecast.Dialog</item>
+        <!-- Progress bars, spinners and the pull-to-refresh dots. -->
+        <item name="progressActivatedColor">?attr/appAccent</item>
+        <item name="progressCircleDotColor1">?attr/appPrimaryText</item>
+        <item name="progressCircleDotColor2">?attr/appAccent</item>
+        <item name="swipeRefreshLayoutTheme">@style/ThemeOverlay.Onecast.Refresh</item>
+    </style>
+
+    <style name="ThemeOverlay.Onecast.Refresh" parent="">
+        <item name="swipeRefreshCircleDotColor1">?attr/appPrimaryText</item>
+        <item name="swipeRefreshCircleDotColor2">?attr/appAccent</item>
+    </style>
+
+    <!-- SESL's dialog themes set the accent again, in blue. -->
+    <style name="ThemeOverlay.Onecast.Dialog" parent="Base.Onecast.Dialog">
+        <item name="colorPrimary">?attr/appAccent</item>
+        <item name="colorPrimaryDark">?attr/appPrimaryText</item>
+        <item name="colorAccent">?attr/appAccent</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="colorControlActivated">?attr/appAccent</item>
+        <item name="android:colorControlActivated">?attr/appAccent</item>
     </style>
 
     <!-- Opt-in Material 3 theme (Settings → "Material 3 theme"), built from the Material 3 design
-         system's colour roles and shape scale. Layered on at runtime by ui/ExpressiveTheme, like the
-         accent overlay above, and it supersedes that one: the accent is M3 `primary` here anyway.
+         system's colour roles and shape scale. Layered on at runtime by ui/ExpressiveTheme, in
+         place of the accent overlays above: the accent is M3 `primary` here.
          Role mapping (design-system token → M3 role):
            page → surface, surface (groups/cards) → surface-container,
            surface-raised (sheets, mini-player) → surface-container-low,
            surface-container (fields, chips, tonal buttons) → surface-container-highest,
            divider → outline-variant, outline → outline, danger → error,
            text → on-surface / on-surface-variant, accent → primary / on-primary.
-         The m3_* colours are the wallpaper-derived system roles on Android 14+ (values-v34),
-         tonal-palette approximations on 12–13 (values-v31) and the M3 baseline below that.
+         The roles are theme attributes (?attr/m3*). By default they're the m3_* colours: the
+         wallpaper-derived system roles on Android 14+ (values-v34), tonal-palette approximations on
+         12–13 (values-v31) and the M3 baseline below that. A colour theme swaps in its own.
          Shape follows the M3 corner scale: cards corner-medium, the floating player corner-large,
          sheets corner-extra-large, chips corner-small, artwork corner-small.
 
          SESL paints its app bar, the content area's rounded corners and the window from fixed
          resources, but each also honours a theme hook, which is what the last block re-points. -->
     <style name="ThemeOverlay.Onecast.Material3" parent="">
-        <item name="colorPrimary">@color/m3_primary</item>
-        <item name="colorAccent">@color/m3_primary</item>
-        <item name="android:colorAccent">@color/m3_primary</item>
-        <item name="colorControlActivated">@color/m3_primary</item>
-        <item name="appPrimaryText">@color/m3_primary</item>
-        <item name="appOnPrimary">@color/m3_on_primary</item>
+        <item name="appAccent">?attr/m3Primary</item>
+        <item name="colorPrimary">?attr/m3Primary</item>
+        <item name="colorAccent">?attr/m3Primary</item>
+        <item name="android:colorAccent">?attr/m3Primary</item>
+        <item name="colorControlActivated">?attr/m3Primary</item>
+        <item name="appPrimaryText">?attr/m3Primary</item>
+        <item name="appOnPrimary">?attr/m3OnPrimary</item>
 
-        <item name="appPage">@color/m3_surface</item>
-        <item name="appSurface">@color/m3_surface_container</item>
-        <item name="appSurfaceRaised">@color/m3_surface_container_low</item>
-        <item name="appSurfaceContainer">@color/m3_surface_container_highest</item>
-        <item name="appDivider">@color/m3_outline_variant</item>
-        <item name="appOutline">@color/m3_outline</item>
+        <item name="appPage">?attr/m3Surface</item>
+        <item name="appSurface">?attr/m3SurfaceContainer</item>
+        <item name="appSurfaceRaised">?attr/m3SurfaceContainerLow</item>
+        <item name="appSurfaceContainer">?attr/m3SurfaceContainerHighest</item>
+        <item name="appDivider">?attr/m3OutlineVariant</item>
+        <item name="appOutline">?attr/m3Outline</item>
         <item name="appDanger">@color/m3_error</item>
         <item name="android:textColorPrimary">@color/m3_text_primary</item>
         <item name="android:textColorSecondary">@color/m3_text_secondary</item>
@@ -116,7 +165,7 @@
         <item name="appRadiusLg">24dp</item>   <!-- list groups: the expressive, rounder card -->
         <item name="appRadiusXl">28dp</item>   <!-- corner-extra-large -->
         <item name="appRadiusChip">8dp</item>  <!-- corner-small -->
-        <item name="appTrack">@color/m3_secondary_container</item>
+        <item name="appTrack">?attr/m3SecondaryContainer</item>
         <item name="appRadiusArtwork">16dp</item>      <!-- corner-large -->
         <item name="appRadiusArtworkLarge">28dp</item> <!-- corner-extra-large -->
         <!-- Section labels in the accent, as M3 lists and settings do. -->
@@ -133,7 +182,10 @@
         <item name="onecastButtonTonalStyle">@style/Onecast.Material3.Button.Tonal</item>
         <item name="onecastButtonTextStyle">@style/Onecast.Material3.Button.Text</item>
         <item name="onecastChipStyle">@style/Onecast.Material3.Chip</item>
-        <item name="onecastTextFieldStyle">@style/Onecast.Material3.TextField</item>
+        <item name="onecastChipPairStartStyle">@style/Onecast.Material3.Pair.Start</item>
+        <item name="onecastChipPairEndStyle">@style/Onecast.Material3.Pair.End</item>
+        <item name="onecastButtonPairStartStyle">@style/Onecast.Material3.Pair.Start</item>
+        <item name="onecastButtonPairEndStyle">@style/Onecast.Material3.Pair.End</item>
         <item name="onecastSearchBarStyle">@style/Onecast.Material3.SearchBar</item>
         <item name="onecastLinearProgressStyle">@style/Onecast.Material3.LinearProgress</item>
         <item name="onecastHeadlineStyle">@style/Onecast.Material3.Text.Headline</item>
@@ -145,13 +197,13 @@
         <item name="onecastMiniPlayStyle">@style/Onecast.Material3.MiniPlayer.Play</item>
         <item name="onecastMiniSkipStyle">@style/Onecast.Material3.MiniPlayer.Skip</item>
         <!-- State layers in on-surface rather than SESL's grey. -->
-        <item name="android:colorControlHighlight">@color/m3_state_layer</item>
-        <item name="colorControlHighlight">@color/m3_state_layer</item>
+        <item name="android:colorControlHighlight">?attr/m3StateLayer</item>
+        <item name="colorControlHighlight">?attr/m3StateLayer</item>
 
-        <item name="android:colorBackground">@color/m3_surface</item>
-        <item name="android:statusBarColor">@color/m3_surface</item>
-        <item name="android:navigationBarColor">@color/m3_surface</item>
-        <item name="roundedCornerColor">@color/m3_surface</item>
+        <item name="android:colorBackground">?attr/m3Surface</item>
+        <item name="android:statusBarColor">?attr/m3Surface</item>
+        <item name="android:navigationBarColor">?attr/m3Surface</item>
+        <item name="roundedCornerColor">?attr/m3Surface</item>
         <item name="appBarLayoutStyle">@style/Onecast.Material3.AppBarLayout</item>
         <item name="collapsingToolbarLayoutStyle">@style/Onecast.Material3.CollapsingToolbar</item>
         <item name="toolbarStyle">@style/Onecast.Material3.Toolbar</item>
@@ -169,7 +221,7 @@
     <!-- The window background, kept apart from the overlay above because the full player's window
          is transparent on purpose (PlayerTheme) and must stay so. -->
     <style name="ThemeOverlay.Onecast.Material3.Window" parent="">
-        <item name="android:windowBackground">@color/m3_surface</item>
+        <item name="android:windowBackground">?attr/m3Surface</item>
     </style>
 
     <!-- Material 3 theme + "Pure black dark mode": the page goes black as well as the cards, the
@@ -188,7 +240,7 @@
 
     <!-- Bottom sheets (Up Next). Only the dialog window comes from here: the sheet's *content* is
          inflated with the host activity's context (see QueueSheet), so the One UI day/night colours
-         and the optional Expressive accent still resolve. The modal's own background is cleared so
+         and the colour theme still resolve. The modal's own background is cleared so
          the rounded @drawable/bg_bottom_sheet surface shows through. -->
     <style name="Onecast.BottomSheetDialog" parent="Theme.Design.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Onecast.BottomSheet</item>

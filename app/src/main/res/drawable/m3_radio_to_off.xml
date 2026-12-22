@@ -12,7 +12,7 @@
                 android:name="ring"
                 android:pathData="M10,1 A9,9 0 1,1 9.99,1 Z"
                 android:strokeWidth="2"
-                android:strokeColor="@color/m3_on_surface_variant" />
+                android:strokeColor="?attr/m3OnSurfaceVariant" />
             <group
                 android:name="dot"
                 android:pivotX="10"
@@ -21,7 +21,7 @@
                 android:scaleY="0">
                 <path
                     android:pathData="M10,5 A5,5 0 1,1 9.99,5 Z"
-                    android:fillColor="@color/m3_primary" />
+                    android:fillColor="?attr/m3Primary" />
             </group>
         </vector>
     </aapt:attr>
@@ -48,8 +48,8 @@
             <objectAnimator
                 android:propertyName="strokeColor"
                 android:valueType="colorType"
-                android:valueFrom="@color/m3_primary"
-                android:valueTo="@color/m3_on_surface_variant"
+                android:valueFrom="?attr/m3Primary"
+                android:valueTo="?attr/m3OnSurfaceVariant"
                 android:duration="150"
                 android:interpolator="@interpolator/m3_emphasized_accelerate" />
         </aapt:attr>

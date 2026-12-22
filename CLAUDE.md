@@ -73,7 +73,9 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 app/src/main/java/be/miro/onecast/
   data/        Room entities (Podcast, Episode), DAOs, AppDatabase, PodcastRepository
   feed/        ItunesSearchClient (iTunes Search API), RssParser (XmlPullParser), FeedFetcher
-  playback/    PlaybackService (Media3 MediaSessionService), PlayerConnection, MediaItems
+  playback/    PlaybackService (Media3 MediaLibraryService), PlayerConnection, MediaItems,
+               MediaLibrary (browse tree + voice), ArtworkProvider, ListeningTracker (stats)
+  refresh/     FeedRefreshWorker (daily WorkManager refresh), EpisodeNotifications
   download/    EpisodeDownloader (queue + OkHttp), DownloadService (foreground + live
                notification), DownloadStore (files), DownloadNotifications
   widget/      OnecastWidgetProvider, WidgetState — home-screen widget
@@ -83,6 +85,7 @@ app/src/main/java/be/miro/onecast/
     player/    PlayerActivity, MiniPlayerView          — now-playing UI
     downloads/ DownloadsActivity + DownloadsAdapter    — offline episodes + downloads in flight
     subscriptions/ PodcastGridAdapter
+    stats/     StatsActivity, WeekChartView, ListeningStats — listening stats
 ```
 
 - **MVVM-ish, no DI framework**: `OnecastApp.repository` is the single manually-wired singleton
@@ -143,7 +146,9 @@ app/src/main/java/be/miro/onecast/
     `showUndo(...)` — a snackbar with Undo — and restores the exact prior state
     (`PodcastRepository.restorePlayedState`, `queueSlot`/`restoreQueueSlot`).
   - Toolbars carry **at most one action icon plus More options**; everything else goes in the
-    overflow menu. List screens use the expanded app bar; editors and search stay collapsed.
+    overflow menu. List screens and the custom podcast editor use the expanded app bar; search stays collapsed.
+    The editor is built like Settings: section labels and grouped rows, each field a title with a
+    bare `Onecast.RowField` under it (the row is the field's container and takes its taps).
   - Settings' `PreferenceFragmentCompat` cards are the same groups: `ui/SettingsActivity` paints
     the list `app_surface` and recolours SESL's private rounded-corner painters to the page colour.
   - In that card style a card's *bottom* corners are drawn by the next section header, so the
@@ -159,7 +164,7 @@ app/src/main/java/be/miro/onecast/
   Floating surfaces (the mini-player) keep their lift. Activities call `recreate()` from `onResume`
   when the active state changed. Only applies while the system is in dark mode.
 - **Now-playing cover shape and wavy progress** (Settings → Appearance; both themes, off by
-  default). The cover shapes (`ui/player/CoverShape`: circle, squircle, cookie 9/12, flower, clover —
+  default). The shape is picked in `ui/CoverShapeDialog`, which shows each one on a real cover. The cover shapes (`ui/player/CoverShape`: circle, squircle, cookie 9/12, flower, clover —
   the design system's ShapedImage set, approximations of the M3 Expressive shapes) apply to the full
   player's artwork, the mini-player's and the artwork flying between them (`ArtFlight`), through
   `CoverShapes.apply(view, shape, radius)`: circle and rounded square clip by the outline; the
@@ -174,30 +179,45 @@ app/src/main/java/be/miro/onecast/
   `android:id/progress` layer (`asProgressLayer`) so the bar sets their level; the wave travels
   while `playWhenReady` and eases flat when paused (`setPlaying`). Both screens re-check the two
   settings on resume/refresh, so no `recreate()` is needed.
-- **Material 3 Expressive accent** (Settings → "Material You colours", off by default): swaps the
-  One UI blue accent for the wallpaper-derived M3 palette (`@android:color/system_accent1_*` on API
-  31+, M3 baseline below). *Accent only* — the page and surfaces stay the design system's neutrals,
-  so it composes with AMOLED mode. The accent is reachable via `?attr/colorPrimary` (fills) and
-  `?attr/appPrimaryText` (blue *text*, lighter than the fill in dark mode), so
-  `ui/ExpressiveTheme.apply()` layers the
-  `ThemeOverlay.Onecast.Expressive` overlay onto the activity theme — **call it in `onCreate` before
-  `setContentView`**, since the overlay only reaches views inflated after it. `MediaActivity` does
-  this for its five subclasses; `SearchActivity`/`SettingsActivity` do it themselves. Back-stack
-  screens `recreate()` from `onResume` on change, same as AMOLED.
-  **Nothing should reference `@color/app_primary` / `app_primary_text` directly** — use
-  `?attr/colorPrimary` / `?attr/appPrimaryText` (or `ExpressiveTheme.accent()` /
-  `accentText()` from code), or that element stays blue while the rest of the app moves.
-  The home-screen widget is the deliberate exception: it's always Material You on API 31+ and
-  ignores this toggle, because a launcher-hosted widget can't read the app's theme or settings at
-  inflate time.
+- **Colour themes** (Settings → "Colour theme", `ui/ColorTheme`, picked in `ui/ColorThemeDialog`):
+  Blue (default), Indigo, Purple, Pink, Red, Orange, Green, Teal and Material You (the wallpaper on
+  API 31+, M3 baseline below; it replaced the old "Material You colours" switch, whose
+  `expressive_color` preference is still read when no colour was ever picked). Under One UI a colour is
+  the *accent only* — page and surfaces stay neutral, so it composes with AMOLED mode; under the
+  Material 3 theme it swaps every colour role, tinting backgrounds and cards too. With no colour
+  picked, the Material 3 theme uses Material You.
+  - The colours are **generated** by `tools/color_themes.py` (HCT; it also checks contrast) into
+    `values/colors_themes.xml`, its `values-night` twin `values/themes_colors.xml` and `color/theme_*` — never edit
+    those by hand. A new colour goes in the script's `THEMES`, then in the `ColorTheme` enum.
+  - A One UI colour sets `?attr/appAccent` (which `colorPrimary`, `colorAccent` and
+    `colorControlActivated` all point at) and `?attr/appPrimaryText` (accent *text*, lighter than the
+    fill in dark mode). `ThemeOverlay.Onecast.Color` goes with it for what SESL hard-codes blue:
+    dialogs (`alertDialogTheme`), `colorPrimaryDark`, progress and pull-to-refresh colours.
+  - `ui/ExpressiveTheme.apply()` layers the overlays onto the activity theme — **call it in `onCreate`
+    before `setContentView`**, since they only reach views inflated after it. `MediaActivity` does this
+    for its subclasses; the other activities do it themselves. Back-stack screens `recreate()` from
+    `onResume` on change, same as AMOLED.
+  - **Nothing should reference `@color/app_primary` / `app_primary_text` directly** — use
+    `?attr/colorPrimary` / `?attr/appPrimaryText` (or `ExpressiveTheme.accent()` / `accentText()`
+    from code), or that element stays blue while the rest of the app moves. The same goes for
+    `@color/m3_*`: use the role's attribute (`?attr/m3SecondaryContainer`…), or it keeps the
+    wallpaper's colour. But a **text colour or ripple the theme hands to SESL**
+    (`android:textColorPrimary/Secondary`, `colorControlHighlight`) must be a colour list without
+    `?attr` in it: SESL's preferences load those without a theme and the text turns magenta. That's
+    what the generated `color/theme_*` files are for.
+  - The home-screen widget is the deliberate exception: it's always Material You on API 31+ and
+    ignores this setting, because a launcher-hosted widget can't read the app's theme or settings at
+    inflate time.
+- **Now-playing tint** (Settings → "Tint now playing with the cover", on by default): the full
+  player's background wash from the cover's colour. Off, it's the plain page colour.
 - **Material 3 theme** (Settings → "Material 3 theme", off by default): swaps the whole One UI 9
   Style look for the user's **Material 3 design system** (artifact "Material 3"): M3 colour roles
   for page/cards/text/dividers/accent and the M3 corner scale. It's `ThemeOverlay.Onecast.Material3`,
-  layered on by `ExpressiveTheme.apply()` (same call, same "before `setContentView`" rule) and it
-  supersedes the accent-only option, which Settings hides while it's on. Mapping: page → `surface`,
+  layered on by `ExpressiveTheme.apply()` (same call, same "before `setContentView`" rule) followed
+  by the colour theme's roles. Mapping: page → `surface`,
   groups/cards → `surface-container`, raised → `surface-container-low`, fields/chips/tonal →
   `surface-container-highest`, divider → `outline-variant`, danger → `error`; corners sm 8 / md 16 /
-  lg 24 / xl 28 / chip 8, artwork 16 (grid) / 28 (player). The `m3_*` colours are the system's own M3 roles on API 34+
+  lg 24 / xl 28 / chip 8, artwork 16 (grid) / 28 (player). The roles are attributes (`?attr/m3*`), by default the `m3_*` colours: the system's own M3 roles on API 34+
   (`values-v34`), tonal-palette approximations on 31–33 and the M3 baseline below.
   - This works because **every design token is also a theme attribute** (`?attr/appPage`,
     `appSurface`, `appSurfaceRaised`, `appSurfaceContainer`, `appDivider`, `appOutline`,
@@ -208,13 +228,14 @@ app/src/main/java/be/miro/onecast/
     view stays One UI under the M3 theme. The home-screen widget is again the exception.
   - **Components swap too, not just colours.** Layouts pick buttons, chips, fields and player
     controls through **component style attributes** — `style="?attr/onecastButtonFilledStyle"`,
-    `…TonalStyle`, `…TextStyle`, `onecastChipStyle`, `onecastTextFieldStyle`,
+    `…TonalStyle`, `…TextStyle`, `onecastChipStyle`,
+    `onecastChipPairStartStyle` / `…PairEndStyle`, `onecastButtonPairStartStyle` / `…PairEndStyle`,
     `onecastSearchBarStyle`, `onecastLinearProgressStyle`, `onecastSliderStyle`,
     `onecastPlayerPlayStyle` / `…PlayIconStyle` / `…PlayLabelStyle` / `…SkipStyle`,
     `onecastMiniPlayStyle` / `…SkipStyle` (`attrs.xml`).
     `AppTheme` maps them to the One UI styles (`Onecast.Button.*`, `Onecast.Player.*`…), the overlay
     to `Onecast.Material3.*`: 40dp pill buttons with label-large text, 40dp filled pill chips,
-    a 56dp search bar, outlined text fields, a connected button group in the player (76dp-tall
+    a 56dp search bar, a connected button group in the player (76dp-tall
     pill skips either side of a wide "▶ Play" pill that takes the rest of the row; the play button is
     a `LinearLayout` of icon + label so One UI can hide the label and stay a circle), the M3
     switch (`switchStyle`). **New buttons/chips use the `?attr/onecast…Style` form, never
@@ -225,23 +246,29 @@ app/src/main/java/be/miro/onecast/
     never auto-hides), the play button's pill ↔ square morph (`morphPlayButton`: pill while paused, rounded square
     while playing — the M3 toggle's selected shape), the M3 large app bar (`styleAppBar`: SESL's
     expanded bar cut to the toolbar row + 88dp, the row moved to the top and a 28sp title at the
-    bottom-start; it re-asserts the height after every layout because `ToolbarLayout.resetAppBar`
-    puts SESL's back), the M3 snackbar (`styleSnackbar`, via `Snackbar.showStyled()` — always show
+    bottom-start; on Home, which has no back button, the row shares the title's line instead (bar =
+    row + 24dp, see-through toolbar). It re-asserts the height after every layout because
+    `ToolbarLayout.resetAppBar` puts SESL's back, so **anything set there must be a no-op when
+    nothing changed** — a `minHeight` or padding set each time (SESL re-pads the overflow button on
+    every layout) lays the screen out forever. `alignOverflow` therefore only shifts what the ⋮
+    button *draws*, to end 16dp from the edge like the title starts), the M3 snackbar (`styleSnackbar`, via `Snackbar.showStyled()` — always show
     snackbars through it), the **loading indicator** (`LoadingIndicatorDrawable`, a morphing shape:
     `styleLoading` swaps it into indeterminate ProgressBars, `styleRefresh` onto SESL's
-    pull-to-refresh disc, driven by SESL's own progress drawable), the **filled text field** with a
-    floating label (`M3TextField`, for EditTexts whose style is `?attr/onecastTextFieldStyle`) and
-    the **press motion** (`decorate`, plus `buttonGroup` for
+    pull-to-refresh disc, driven by SESL's own progress drawable) and the **press motion** (`decorate`, plus `buttonGroup` for
     connected groups). `styleAppBar` and `decorate` run from `onStart` for every activity
     (`OnecastApp`). Home swaps the toolbar "+" for a 64dp pill extended FAB (`add_fab`, lifted above
-    the mini-player; `MiniPlayerView.extraSpace` keeps the grid clear). The mini-player becomes a
+    the mini-player; `MiniPlayerView.extraSpace` keeps the grid clear);
+    Settings → "Add podcast button" (M3 only) hides it and puts the action in More options. The mini-player becomes a
     primary-container pill with round artwork ringed by the progress (`OutlineProgressDrawable`).
   - **Press motion** (`ui/Material3Motion`): any button whose background has an `@id/m3_shape`
     `GradientDrawable` layer (inside a ripple, optionally an inset) squishes its corners while
     pressed and springs back; give new M3 button drawables that layer id. In a button group
-    (player skip | play | skip, speed + mark played) the pressed button also widens while its
+    (player skip | play | skip, and the connected pairs) the pressed button also widens while its
     neighbours narrow, never below what their label needs. A `Shape` keeps a resting radius, so the
     play/pause morph and the press squish don't fight. The touch listener never consumes events.
+  - **Connected pairs** (`Material3.connectedPair`; sleep timer | Up Next, speed | mark as played):
+    40dp, 2dp apart, round outside and 8dp corners at the seam (`Shape.seam`). Tonal, filled with
+    the accent while `isSelected` (a timer runs, the episode is played); the label changes too.
   - List groups are **segmented** under M3 (each row its own card, 24dp outer / 6dp inner corners, 3dp
     gaps, no hairlines) through `appListInnerRadius` / `appListRowGap` / `appListDividers`, read by
     `GroupedListDecoration`. Settings follows suit: `SettingsActivity.segmentForMaterial3` turns
@@ -264,14 +291,17 @@ app/src/main/java/be/miro/onecast/
     wide, re-applied after each layout). `DialogBuilder.create()` calls it; dialog fragments
     (Settings' list pickers) get it from the `FragmentLifecycleCallbacks` `OnecastApp` registers.
   - **Menus**: the M3 toolbar's `popupTheme` (`ThemeOverlay.Onecast.Material3.Popup`) and the
-    overlay's `popupMenuStyle` (for `PopupMenu`) give a 4dp `surface-container` menu that unrolls
-    from the top with items fading in one after another, 16sp items, and a check (not a radio) for
-    checkable items. Destructive items sit last in their own `<group>` with a divider
-    (`MenuCompat.setGroupDividerEnabled`, M3 only; SESL draws that divider dotted). The podcast menu
+    overlay's `popupMenuStyle` (for `PopupMenu`) give a 28dp-cornered `surface-container`
+    menu that opens in 120ms (keep it that quick, no per-item animation). The items are
+    `ui/OverflowMenuItemView`, put in every popup menu by our `layout/sesl_popup_menu_item_layout.xml`
+    **replacing SESL's layout of that name** (compare the two when updating SESL): 44dp pills with
+    14sp medium labels, a checked item filled `tertiary-fixed-dim` with a leading check, a plain
+    divider between groups. Under One UI the class does nothing. Destructive items sit last in their
+    own `<group>` with a divider (`MenuCompat.setGroupDividerEnabled`, M3 only). The podcast menu
     drops Refresh under M3 to stay within 7 items (pull-to-refresh does the same).
   - `decorate` (onStart, every activity) walks the screen for all of the above; a sheet's content
     is inflated later, so sheets call `Material3.decorateTree(view)` from `onViewCreated` — do the
-    same in any new sheet or dialog fragment with spinners, fields or M3 buttons.
+    same in any new sheet or dialog fragment with spinners or M3 buttons.
   - Messages: use `showMessage(context, …)` (`ui/Feedback.kt`), never `Toast` directly — under M3 it's
     a snackbar on the screen (above the FAB / mini-player), otherwise a toast. Pass the activity
     (a `WeakReference` from app-scoped work); with an application context, or a screen that's
@@ -279,7 +309,7 @@ app/src/main/java/be/miro/onecast/
   - Choice dialogs use `layout/m3_select_dialog*` (via `Onecast.Material3.AlertDialog`) with the
     animated M3 radio `drawable/m3_radio`; sheet and empty-state titles use
     `?attr/onecastHeadlineStyle` (title-large under M3).
-  - Not themed: the typeface (stays the device font); SESL still draws the menu group divider dotted.
+  - Not themed: the typeface (stays the device font).
   - Back-stack screens compare `ExpressiveTheme.signature()` in `onResume` and `recreate()` on change.
 - **Bottom sheets** (`ui/queue/QueueSheet`, the Up Next queue): the SESL Material fork ships
   `BottomSheetDialogFragment`, so use it — there's no One UI sheet in oneui-design. Two things to
@@ -287,7 +317,7 @@ app/src/main/java/be/miro/onecast/
   `@drawable/bg_bottom_sheet` (`surface-raised`, `radius-xl` top corners) shows through, and the content is inflated with
   `inflater.cloneInContext(requireActivity())` — a dialog theme is applied *on top of* the
   activity's, so inflating with the dialog's context would override the One UI day/night colours and
-  the Expressive accent overlay with Material's defaults. AMOLED is handled by tinting the sheet
+  the colour theme overlay with Material's defaults. AMOLED is handled by tinting the sheet
   background black in `onViewCreated` (no view walking needed — the sheet paints its own surface).
 
 ## Playback gotchas
@@ -342,6 +372,42 @@ app/src/main/java/be/miro/onecast/
   state via `WidgetState` (a SharedPreferences snapshot) updated from the same player listener —
   keep both in sync if you touch the listener.
 
+## Media library (Android Auto, Wear OS, voice)
+
+`PlaybackService` is a `MediaLibraryService`; `playback/MediaLibrary` is its callback: root → Up Next,
+Downloads, Podcasts → episodes, plus search and "play …" requests.
+- A playable item's media id is the **episode id**, the same as the app's own items. An item from
+  outside arrives *without a URI*, which is how `onSetMediaItems` tells it from the app's own (those
+  pass straight through). It's then looked up and started as a tap in the app would:
+  `VideoMode.startFresh`, resume position, `onEpisodeStarted`. Only one item is ever set, because Up
+  Next owns what follows; *adding* an item from outside adds it to Up Next.
+- Android Auto only loads `content://` artwork, so browse items point at `ArtworkProvider` (exported,
+  read-only, addressed by database id, never by URL). Icons used there or in notifications must not
+  carry a `?attr` tint.
+- **Android Auto is labelled experimental** (Settings → "In the car", README, release notes) because
+  the user can't test it in a car. Keep the label in stable releases too, until the user says otherwise.
+- Android Auto hides apps that weren't installed from Play until its developer setting
+  "Unknown sources" is on.
+- To test without a car: a separate app using the framework's `android.media.browse.MediaBrowser`
+  takes the same path as Auto.
+
+## Background refresh and new-episode notifications
+
+`FeedRefreshWorker` runs once a day (Settings → "Refresh in the background", on by default;
+`OnecastApp` keeps the schedule in step with the preference). It **only refreshes, never downloads**.
+Notifications are opt-in per podcast (`Podcast.notifyNewEpisodes`, in the podcast settings sheet) and
+only this job sends them, not a refresh in the open app. What counts as new is
+`PodcastRepository.refresh`'s return value: inserted *and* dated after everything already there, so a
+first fetch or a feed that changes all its guids doesn't notify.
+
+## Listening stats
+
+`ListeningTracker` measures uninterrupted runs in `PlaybackService`; anything that breaks one (pause,
+seek, other episode, speed or skip-silence change) must stop and restart it. Silence saved is the
+position's advance beyond `time × speed`, so an unreported seek would show up as saved time. Rows in
+`listening_days` are per day and **feed URL**, with name and cover copied in, so they outlive an
+unsubscribe; they're in the backup, and a restore takes the higher value per day (safe to repeat).
+
 ## In-app updates
 
 `update/` checks the repo's GitHub releases (public API, no token) and installs a newer APK:
@@ -388,13 +454,14 @@ emulator @podcast_test -no-window -no-audio -no-snapshot -no-boot-anim \
 **Implemented**: add podcast (iTunes search + RSS URL), subscriptions grid, podcast detail with
 swipe-refresh, streaming playback (background service, lock-screen controls, skip ±, speed),
 mini-player + full player with a shared-element artwork transition, mark played (manual/bulk/auto,
-with Undo), resume positions, home-screen widget, light/dark following the system, optional
-Material You accent, an optional Material 3 theme and pure-black dark mode, live search while typing, episode downloads/offline
+with Undo), resume positions, home-screen widget, light/dark following the system, colour
+themes (including Material You), an optional Material 3 theme and pure-black dark mode, live search while typing, episode downloads/offline
 playback, video podcasts (audio first, with a toggle to watch), in-app updates from GitHub releases, sleep timer, skip
 silence + volume boost, per-podcast speed / intro / outro, Podcasting 2.0 transcripts (`feed/TranscriptParser`: VTT, SRT,
 JSON, HTML/text; fetched on demand, cached in memory; `ui/player/TranscriptSheet`), OPML import/export
-(`data/OpmlManager`; import adds feeds stale and lets the refresh pass fetch them), JSON backup export/import in
-Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next,
+(`data/OpmlManager`; import adds feeds stale and lets the refresh pass fetch them), daily background refresh with
+opt-in new-episode notifications, a browsable library for Android Auto and voice, listening stats, JSON backup export/import in
+Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next, listening stats,
 preferences; import merges and never deletes; local podcasts and downloads are left out).
 
 Planned but not started: see `TODO.md`.

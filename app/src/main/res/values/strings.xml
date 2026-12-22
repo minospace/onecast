@@ -25,6 +25,7 @@
     <string name="action_add_podcast">Add podcast</string>
     <string name="home_empty">No podcasts yet</string>
     <string name="home_empty_hint">Tap + to search, paste a feed or build your own.</string>
+    <string name="home_empty_hint_menu">Choose Add podcast under More options to search, paste a feed or build your own.</string>
 
     <!-- Podcast -->
     <string name="action_refresh">Refresh</string>
@@ -140,9 +141,13 @@
     <string name="custom_create_title">Create a custom podcast</string>
     <string name="custom_create_subtitle">Build your own feed from audio files on your phone</string>
     <string name="custom_edit_title">Edit podcast</string>
-    <string name="custom_name_hint">Name</string>
-    <string name="custom_author_hint">Author (optional)</string>
-    <string name="custom_description_hint">Description (optional)</string>
+    <string name="custom_section_cover">Cover</string>
+    <string name="custom_section_details">Details</string>
+    <string name="custom_name_label">Name</string>
+    <string name="custom_author_label">Author</string>
+    <string name="custom_description_label">Description</string>
+    <string name="custom_field_required">Required</string>
+    <string name="custom_field_optional">Optional</string>
     <string name="custom_cover_choose">Choose a cover image</string>
     <string name="custom_cover_change">Change cover image</string>
     <string name="custom_name_required">Give the podcast a name first</string>
@@ -182,19 +187,31 @@
     <string name="settings_autoqueue_summary">When you start an episode, automatically add that podcast\'s newer unplayed episodes to Up Next, oldest first.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_material3_title">Material 3 theme</string>
-    <string name="settings_material3_summary">Use Google\'s Material 3 look instead of One UI: colours taken from your wallpaper for the background, cards and text, with Material 3 corner shapes.</string>
-    <string name="settings_expressive_title">Material You colours</string>
-    <string name="settings_expressive_summary">Tint the accent with the Material 3 Expressive palette taken from your wallpaper, instead of the One UI blue. Backgrounds stay unchanged.</string>
+    <string name="settings_material3_summary">Use Google\'s Material 3 look instead of One UI, with your colour theme in the background, cards and text too, and Material 3 corner shapes.</string>
+    <string name="settings_color_theme_title">Colour theme</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_green">Green</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_dynamic">Material You</string>
+    <string name="settings_tint_player_title">Tint now playing with the cover</string>
+    <string name="settings_tint_player_summary">Colour the background of the now playing screen to match the cover. Turn this off for a plain background.</string>
     <string name="settings_cover_shape_title">Now playing cover shape</string>
+    <string name="settings_add_button_title">Add podcast button</string>
+    <string name="settings_add_button_summary">Show the button on the home screen. When it\'s off, you\'ll find Add podcast under More options.</string>
     <string name="settings_wavy_progress_title">Wavy progress bar</string>
     <string name="settings_wavy_progress_summary">Show how far you are in an episode as a wave that moves while it plays and flattens when paused.</string>
     <string name="settings_amoled_title">Pure black dark mode</string>
     <string name="settings_amoled_summary">Turn the grouped cards black too, for an all-black look in dark mode. No effect in light mode.</string>
     <string name="settings_section_backup">Backup</string>
     <string name="settings_backup_export_title">Export backup</string>
-    <string name="settings_backup_export_summary">Save your podcasts, played episodes, listening progress, Up Next and settings to a file. Downloads and podcasts you made from your own files aren\'t included.</string>
+    <string name="settings_backup_export_summary">Save your podcasts, played episodes, listening progress, Up Next, listening stats and settings to a file. Downloads and podcasts you made from your own files aren\'t included.</string>
     <string name="settings_backup_import_title">Restore from backup</string>
-    <string name="settings_backup_import_summary">Bring back podcasts, progress, Up Next and settings from a backup file.</string>
+    <string name="settings_backup_import_summary">Bring back podcasts, progress, Up Next, listening stats and settings from a backup file.</string>
     <string name="backup_import_confirm_title">Restore this backup?</string>
     <string name="backup_import_confirm_message">Podcasts missing here are added and episode progress from the backup replaces what\'s here. Nothing is removed.</string>
     <string name="backup_import_confirm">Restore</string>
@@ -277,9 +294,56 @@
     <string name="transcript_retry">Try again</string>
     <string name="transcript_untimed">Not synced with playback</string>
 
-    <!-- Per-podcast playback settings -->
-    <string name="action_podcast_settings">Playback settings</string>
-    <string name="podcast_settings_title">Playback settings</string>
+    <!-- New episodes: background refresh and notifications -->
+    <string name="new_episodes_channel">New episodes</string>
+    <plurals name="new_episodes_count">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
+    <string name="new_episodes_more">+%1$d more</string>
+    <string name="new_episodes_blocked_title">Allow new episode notifications?</string>
+    <string name="new_episodes_blocked_message">Notifications are turned off for Onecast. Turn them on in your phone\'s settings, then come back and switch this on.</string>
+    <string name="new_episodes_blocked_confirm">Open settings</string>
+    <string name="podcast_settings_notify">Notify about new episodes</string>
+    <string name="podcast_settings_notify_summary">Onecast looks for them once a day</string>
+    <string name="podcast_settings_notify_refresh_off">Paused: \"Refresh in the background\" is off in Settings</string>
+    <string name="podcast_settings_notify_blocked">Paused: notifications are off in your phone\'s settings</string>
+    <string name="settings_section_new_episodes">New episodes</string>
+    <string name="settings_background_refresh_title">Refresh in the background</string>
+    <string name="settings_background_refresh_summary">Look for new episodes once a day while Onecast is closed. Choose which podcasts notify you in each podcast\'s settings. Nothing is downloaded.</string>
+
+    <string name="settings_section_car">In the car</string>
+    <string name="settings_android_auto_title">Android Auto (experimental)</string>
+    <string name="settings_android_auto_summary">This hasn\'t been tested in a real car, so some things may not work. To see Onecast there, first turn on \"Unknown sources\" in Android Auto\'s developer settings.</string>
+
+    <!-- Browsing from Android Auto and other devices -->
+    <string name="library_podcasts">Podcasts</string>
+
+    <!-- Listening stats -->
+    <string name="stats_title">Listening stats</string>
+    <string name="stats_empty">No listening yet</string>
+    <string name="stats_empty_hint">Play an episode and your listening time shows up here. It stays on your phone.</string>
+    <string name="stats_week">Last 7 days</string>
+    <string name="stats_all_time">All time</string>
+    <string name="stats_listened">Time listened</string>
+    <string name="stats_saved_speed">Saved by playing faster</string>
+    <string name="stats_saved_silence">Saved by skipping silence</string>
+    <string name="stats_streak">Current streak</string>
+    <plurals name="stats_streak_days">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
+    <plurals name="stats_streak_longest">
+        <item quantity="one">longest %1$d day</item>
+        <item quantity="other">longest %1$d days</item>
+    </plurals>
+    <string name="stats_top_podcasts">Most listened</string>
+    <string name="stats_no_time">0 min</string>
+    <string name="stats_chart_day">%1$s: %2$s</string>
+
+    <!-- Per-podcast settings -->
+    <string name="action_podcast_settings">Podcast settings</string>
+    <string name="podcast_settings_title">Podcast settings</string>
     <string name="podcast_settings_speed">Playback speed</string>
     <string name="podcast_settings_speed_default">App speed</string>
     <string name="podcast_settings_speed_default_summary">Uses the speed you last chose</string>

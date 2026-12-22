@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import be.miro.onecast.ui.Material3
 import android.content.Context
+import android.content.SharedPreferences
 import be.miro.onecast.data.AppDatabase
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.BackupManager
@@ -17,10 +18,12 @@ import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.download.DownloadStore
 import be.miro.onecast.download.EpisodeDownloader
 import be.miro.onecast.local.LocalMediaStore
+import be.miro.onecast.refresh.FeedRefreshWorker
 import be.miro.onecast.update.AppUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.io.File
@@ -50,6 +53,19 @@ class OnecastApp : Application() {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
+        syncBackgroundRefresh()
+        getSharedPreferences(AppSettings.PREFS_NAME, MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(refreshSetting)
+    }
+
+    /** Follows the setting wherever it's changed from: Settings, or a restored backup. */
+    private val refreshSetting = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AppSettings.KEY_BACKGROUND_REFRESH) syncBackgroundRefresh()
+    }
+
+    /** Off the main thread: the first call opens WorkManager's own database. */
+    private fun syncBackgroundRefresh() {
+        appScope.launch(Dispatchers.Default) { FeedRefreshWorker.sync(this@OnecastApp) }
     }
 
     /** Finishes a dialog fragment's dialog as an M3 one once it's showing (see Material3.styleDialog). */
@@ -68,6 +84,7 @@ class OnecastApp : Application() {
             database.podcastDao(),
             database.episodeDao(),
             database.queueDao(),
+            database.listeningDao(),
             downloadStore,
             localStore,
             // A disk cache lets feed refreshes ask "changed since last time?" and get a tiny 304

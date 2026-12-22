@@ -3,7 +3,6 @@ package be.miro.onecast.ui.player
 import be.miro.onecast.ui.showMessage
 import be.miro.onecast.ui.ExpressiveTheme
 import be.miro.onecast.data.AppSettings
-import androidx.core.content.ContextCompat
 import be.miro.onecast.ui.DialogBuilder
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -56,6 +55,9 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import be.miro.onecast.ui.DesignTokens
 
@@ -66,6 +68,9 @@ class PlayerActivity : MediaActivity() {
     private var userSeeking = false
     private var enterTransitionStarted = false
     private var loadedArtworkUri: String? = null
+
+    /** The "Tint now playing" setting the background was last made with. */
+    private var backgroundTinted: Boolean? = null
 
     private lateinit var sheet: PlayerSheet
     private var notesEpisodeId: Long? = null
@@ -114,7 +119,7 @@ class PlayerActivity : MediaActivity() {
         binding.playerSkipBack.setOnClickListener { playerConnection.seekBack() }
         binding.playerSkipForward.setOnClickListener { playerConnection.seekForward() }
         binding.playerSpeed.setOnClickListener { cycleSpeed() }
-        binding.playerMarkPlayed.setOnClickListener { markPlayed() }
+        binding.playerMarkPlayed.setOnClickListener { togglePlayed() }
         binding.playerChapter.setOnClickListener { showChapterPicker() }
         binding.playerVideoToggle.setOnClickListener { toggleVideo() }
         binding.playerSleepTimer.setOnClickListener { showSleepTimerPicker() }
@@ -131,7 +136,8 @@ class PlayerActivity : MediaActivity() {
         }
         // Material 3 theme: connected button groups (pressing one widens it, its neighbours make room).
         Material3.buttonGroup(binding.playerSkipBack, binding.playerPlayPause, binding.playerSkipForward)
-        Material3.buttonGroup(binding.playerSpeed, binding.playerMarkPlayed)
+        Material3.connectedPair(binding.playerSpeed, binding.playerMarkPlayed)
+        Material3.connectedPair(binding.playerSleepTimer, binding.playerUpNext)
 
         Material3.styleSlider(binding.playerSeekbar)
         defaultTrack = binding.playerSeekbar.progressDrawable
@@ -166,6 +172,10 @@ class PlayerActivity : MediaActivity() {
     override fun onResume() {
         super.onResume()
         applyNowPlayingStyle()
+        // Nothing to redo before the first artwork: render() tints with that.
+        if (backgroundTinted != null && backgroundTinted != settings.tintNowPlaying) {
+            applyDynamicBackground(loadedArtworkUri?.let(Uri::parse))
+        }
     }
 
     /**
@@ -193,7 +203,7 @@ class PlayerActivity : MediaActivity() {
                 LinearWavyDrawable(
                     this,
                     ExpressiveTheme.accent(this),
-                    ContextCompat.getColor(this, R.color.m3_secondary_container),
+                    DesignTokens.color(this, R.attr.m3SecondaryContainer),
                     thicknessDp = 4f, amplitudeDp = 3f, wavelengthDp = 40f,
                     gapDp = 8f, stopIndicator = true,
                 )
@@ -401,6 +411,7 @@ class PlayerActivity : MediaActivity() {
     private fun updateNotes(episodeId: Long?) {
         if (episodeId == notesEpisodeId) return
         notesEpisodeId = episodeId
+        followPlayed(episodeId)
         binding.playerInfoScroll.scrollTo(0, 0)
         binding.playerInfoMeta.text = ""
         binding.playerInfoDescription.setText(R.string.episode_notes_empty)
@@ -513,10 +524,13 @@ class PlayerActivity : MediaActivity() {
 
     /**
      * Tints the player background with a gradient derived from the current artwork's dominant
-     * colour, fading down to the normal surface colour so the controls stay readable.
+     * colour, fading down to the normal surface colour so the controls stay readable. Just the
+     * surface colour when Settings → "Tint now playing with the cover" is off.
      */
     private fun applyDynamicBackground(artworkUri: Uri?) {
-        if (artworkUri == null) {
+        val tint = settings.tintNowPlaying
+        backgroundTinted = tint
+        if (artworkUri == null || !tint) {
             crossfadeBackground(GradientDrawable().apply { setColor(surfaceColor()) })
             return
         }
@@ -652,6 +666,8 @@ class PlayerActivity : MediaActivity() {
             SleepTimer.Mode.EndOfEpisode -> getString(R.string.sleep_timer_end_of_episode)
             is SleepTimer.Mode.EndOfChapter -> getString(R.string.sleep_timer_end_of_chapter)
         }
+        // Filled while a timer runs (Material 3 theme); the label says so too.
+        chip.isSelected = state != null
         // "12:34" alone is a clock to a screen reader; say what it counts down to.
         chip.contentDescription = when (state?.mode) {
             is SleepTimer.Mode.Duration -> getString(R.string.sleep_timer_remaining, Format.clock(state.remainingMs))
@@ -708,12 +724,36 @@ class PlayerActivity : MediaActivity() {
 
     private fun formatSpeed(speed: Float): String = "${speed}×"
 
-    private fun markPlayed() {
+    private var playedJob: Job? = null
+
+    /** Keep the "mark as played" button showing whether the episode in the player is played. */
+    private fun followPlayed(episodeId: Long?) {
+        playedJob?.cancel()
+        renderPlayed(false)
+        if (episodeId == null) return
+        playedJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                repository.observeEpisode(episodeId)
+                    .map { it?.isPlayed == true }
+                    .distinctUntilChanged()
+                    .collect { renderPlayed(it) }
+            }
+        }
+    }
+
+    private fun renderPlayed(played: Boolean) {
+        binding.playerMarkPlayed.isSelected = played
+        binding.playerMarkPlayed.setText(if (played) R.string.played else R.string.mark_played)
+    }
+
+    /** Marks the episode played, or unplayed again when it already was. */
+    private fun togglePlayed() {
         val episodeId = MediaItems.episodeId(playerConnection.controller?.currentMediaItem) ?: return
         lifecycleScope.launch {
             val before = repository.getEpisode(episodeId) ?: return@launch
-            repository.setPlayed(episodeId, true)
-            showUndo(binding.root, getString(R.string.marked_played)) {
+            val played = !before.isPlayed
+            repository.setPlayed(episodeId, played)
+            showUndo(binding.root, getString(if (played) R.string.marked_played else R.string.marked_unplayed)) {
                 lifecycleScope.launch {
                     repository.restorePlayedState(episodeId, before.isPlayed, before.positionMs)
                 }

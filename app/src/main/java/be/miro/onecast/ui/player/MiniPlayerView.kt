@@ -85,7 +85,7 @@ class MiniPlayerView @JvmOverloads constructor(
         card.setBackgroundResource(R.drawable.m3_mini_player)
         card.setPadding(dp(6), dp(6), dp(8), dp(6))
         progress.visibility = GONE
-        val onContainer = ContextCompat.getColor(context, R.color.m3_on_primary_container)
+        val onContainer = DesignTokens.color(context, R.attr.m3OnPrimaryContainer)
         title.setTextColor(onContainer)
         subtitle.setTextColor(onContainer)
         subtitle.alpha = 0.8f
@@ -114,7 +114,7 @@ class MiniPlayerView @JvmOverloads constructor(
         CoverShapes.apply(art, shape, DesignTokens.radiusSm(context))
         val density = resources.displayMetrics.density
         if (material3) {
-            val onContainer = ContextCompat.getColor(context, R.color.m3_on_primary_container)
+            val onContainer = DesignTokens.color(context, R.attr.m3OnPrimaryContainer)
             val ring = OutlineProgressDrawable(
                 context,
                 ColorUtils.setAlphaComponent(onContainer, 0x33),

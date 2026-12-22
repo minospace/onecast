@@ -141,10 +141,12 @@ interface EpisodeDao {
      * info onto the ones that already existed. One transaction rather than one per statement — a
      * feed with hundreds of items otherwise costs hundreds of separate commits (each a disk sync)
      * on every refresh, and wakes every observer of the table between them.
+     *
+     * Returns the episodes that weren't there before, with their new ids.
      */
     @Transaction
-    suspend fun insertAndBackfill(podcastId: Long, episodes: List<Episode>) {
-        insertAll(episodes)
+    suspend fun insertAndBackfill(podcastId: Long, episodes: List<Episode>): List<Episode> {
+        val ids = insertAll(episodes)
         for (e in episodes) {
             if (e.chapters.isNotEmpty() || e.chaptersUrl != null) {
                 backfillChapters(podcastId, e.guid, e.chapters, e.chaptersUrl)
@@ -157,7 +159,41 @@ interface EpisodeDao {
             if (e.audioUrl.isNotBlank()) refreshAudioUrl(podcastId, e.guid, e.audioUrl)
             if (e.transcriptUrl != null) updateTranscript(podcastId, e.guid, e.transcriptUrl, e.transcriptType)
         }
+        return episodes.zip(ids).filter { (_, id) -> id > 0 }.map { (e, id) -> e.copy(id = id) }
     }
+
+    // ── Media library (Android Auto, voice) ────────────────────────────────
+
+    /**
+     * One page of a podcast's episodes in list order, for browsing outside the app: newest first,
+     * or [oldestFirst] as a user-created podcast is listed.
+     */
+    @Query(
+        "SELECT * FROM episodes WHERE podcastId = :podcastId AND (:includePlayed OR isPlayed = 0) " +
+            "ORDER BY CASE WHEN :oldestFirst THEN pubDate ELSE -pubDate END, " +
+            "CASE WHEN :oldestFirst THEN id ELSE -id END LIMIT :limit OFFSET :offset",
+    )
+    suspend fun pageForPodcast(
+        podcastId: Long, includePlayed: Boolean, oldestFirst: Boolean, limit: Int, offset: Int,
+    ): List<Episode>
+
+    /** Episodes whose title contains [pattern] (escaped with `\\`), unplayed first, then newest. */
+    @Query(
+        "SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtwork, p.isLocal AS podcastIsLocal " +
+            "FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.title LIKE :pattern ESCAPE '\\' " +
+            "ORDER BY e.isPlayed ASC, e.pubDate DESC, e.id DESC LIMIT :limit",
+    )
+    suspend fun search(pattern: String, limit: Int): List<EpisodeWithPodcast>
+
+    /** The episode a podcast should start with when asked for by name: part-way through, else the top of its list. */
+    @Query(
+        "SELECT * FROM episodes WHERE podcastId = :podcastId " +
+            "ORDER BY isPlayed ASC, positionMs > 0 DESC, " +
+            "CASE WHEN :oldestFirst THEN pubDate ELSE -pubDate END, " +
+            "CASE WHEN :oldestFirst THEN id ELSE -id END LIMIT 1",
+    )
+    suspend fun firstToPlay(podcastId: Long, oldestFirst: Boolean): Episode?
 
     // ── Backup ─────────────────────────────────────────────────────────────
 
@@ -189,6 +225,14 @@ interface EpisodeDao {
             "ORDER BY e.downloadedAt DESC",
     )
     fun observeDownloaded(): Flow<List<EpisodeWithPodcast>>
+
+    /** [observeDownloaded], read once. */
+    @Query(
+        "SELECT e.*, p.title AS podcastTitle, p.artworkUrl AS podcastArtwork, p.isLocal AS podcastIsLocal " +
+            "FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.downloadPath IS NOT NULL ORDER BY e.downloadedAt DESC",
+    )
+    suspend fun getDownloadedWithPodcast(): List<EpisodeWithPodcast>
 
     /** Ids of the episodes that have a downloaded file (cheap badge check for episode lists). */
     @Query("SELECT id FROM episodes WHERE downloadPath IS NOT NULL")

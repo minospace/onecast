@@ -13,8 +13,8 @@
         <shape android:shape="rectangle">
             <size android:width="52dp" android:height="32dp" />
             <corners android:radius="16dp" />
-            <solid android:color="@color/m3_surface_container_highest" />
-            <stroke android:width="2dp" android:color="@color/m3_outline" />
+            <solid android:color="?attr/m3SurfaceContainerHighest" />
+            <stroke android:width="2dp" android:color="?attr/m3Outline" />
         </shape>
     </item>
 </selector>

@@ -28,6 +28,7 @@ import be.miro.onecast.ui.GroupedListDecoration
 import be.miro.onecast.ui.MediaActivity
 import be.miro.onecast.ui.custom.CustomPodcastActivity
 import be.miro.onecast.ui.downloads.DownloadsActivity
+import be.miro.onecast.refresh.EpisodeNotifications
 import be.miro.onecast.ui.player.PlayerActivity
 import be.miro.onecast.ui.queue.QueueSheet
 import be.miro.onecast.ui.shareDownloadedEpisode
@@ -87,6 +88,7 @@ class PodcastActivity : MediaActivity() {
             finish()
             return
         }
+        EpisodeNotifications.clear(this, podcastId)
 
         binding = ActivityPodcastBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -514,10 +516,10 @@ class PodcastActivity : MediaActivity() {
         private const val EPISODE_GROUP = "episodes"
 
         fun start(context: Context, podcastId: Long) {
-            context.startActivity(
-                Intent(context, PodcastActivity::class.java)
-                    .putExtra(EXTRA_PODCAST_ID, podcastId),
-            )
+            context.startActivity(intent(context, podcastId))
         }
+
+        fun intent(context: Context, podcastId: Long): Intent =
+            Intent(context, PodcastActivity::class.java).putExtra(EXTRA_PODCAST_ID, podcastId)
     }
 }

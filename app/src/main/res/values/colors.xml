@@ -44,7 +44,7 @@
     <color name="app_primary_text">#FF1D5FE5</color>
 
     <!-- Material 3 Expressive accent, used in place of app_primary / app_primary_text when the user
-         turns on "Material You colours" in Settings (see ui/ExpressiveTheme). Everything
+         picks "Material You" as the colour theme (see ui/ColorTheme). Everything
          accent-coloured reaches this through ?attr/colorPrimary or ?attr/appPrimaryText, which the
          overlay re-points here; nothing should reference app_primary directly, or it would stay blue
          while the rest of the app moved.
@@ -126,4 +126,7 @@
     <color name="m3_inverse_surface">#FF322F35</color>
     <color name="m3_inverse_on_surface">#FFF5EFF7</color>
     <color name="m3_inverse_primary">#FFD0BCFF</color>
+    <!-- Tertiary fixed (dim): the checked item in a menu. A fixed role, the same in light and dark. -->
+    <color name="m3_tertiary_fixed_dim">#FFEFB8C8</color>
+    <color name="m3_on_tertiary_fixed">#FF31111D</color>
 </resources>

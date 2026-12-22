@@ -6,7 +6,7 @@
     <item android:id="@id/m3_shape">
         <shape android:shape="rectangle">
             <corners android:radius="999dp" />
-            <solid android:color="@color/m3_secondary_container" />
+            <solid android:color="?attr/m3SecondaryContainer" />
         </shape>
     </item>
 </ripple>

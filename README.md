@@ -21,6 +21,13 @@ built with Samsung's own One UI design language instead of generic Material Desi
 - **Track what you've listened to** — episodes are marked played automatically when they finish,
   or you can mark them manually or in bulk. Playback position is remembered per episode, and you
   can hide already-played episodes per podcast.
+- **New-episode notifications** for the podcasts you choose. Onecast checks once a day in the
+  background and never downloads anything on its own.
+- **Android Auto** (experimental, not tested in a real car): browse Up Next, your downloads and your podcasts from the car, or ask for one by
+  voice. Because Onecast isn't on the Play Store, first turn on "Unknown sources" in Android Auto's
+  developer settings.
+- **Listening stats**: your week in a chart, time saved by speed and skipped silence, your streak and
+  most-listened podcasts. They stay on your phone.
 - **Home-screen widget (WIP)** showing the current or last-played episode with play/pause and skip
   controls, always in sync with whatever started playback (app, lock screen, or the widget).
 - Follows your phone's **light/dark** setting automatically.

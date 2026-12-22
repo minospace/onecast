@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.ImageView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -15,6 +17,7 @@ import be.miro.onecast.databinding.ActivityCustomPodcastBinding
 import be.miro.onecast.podcastRepository
 import be.miro.onecast.ui.AmoledTheme
 import be.miro.onecast.ui.ExpressiveTheme
+import be.miro.onecast.ui.GroupedListDecoration
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import kotlinx.coroutines.launch
@@ -56,8 +59,20 @@ class CustomPodcastActivity : AppCompatActivity() {
             getString(if (podcastId == 0L) R.string.custom_create_title else R.string.custom_edit_title),
         )
 
-        binding.coverArt.setOnClickListener { pickImage.launch("image/*") }
-        binding.coverAction.setOnClickListener { pickImage.launch("image/*") }
+        GroupedListDecoration.applySingleRow(binding.coverRow)
+        GroupedListDecoration.applyGroup(
+            listOf(binding.nameRow, binding.authorRow, binding.descriptionRow),
+            listOf(binding.authorDivider, binding.descriptionDivider),
+        )
+        binding.coverRow.setOnClickListener { pickImage.launch("image/*") }
+        // The whole row is the field: a tap on its title or padding starts typing.
+        for ((row, field) in listOf(
+            binding.nameRow to binding.nameInput,
+            binding.authorRow to binding.authorInput,
+            binding.descriptionRow to binding.descriptionInput,
+        )) {
+            row.setOnClickListener { edit(field) }
+        }
         binding.saveButton.setOnClickListener { save() }
 
         // After a rotation/recreate the text fields restore themselves; only the picked cover (which
@@ -69,8 +84,6 @@ class CustomPodcastActivity : AppCompatActivity() {
         pickedArtwork?.let { showCover(it) }
         if (podcastId != 0L) {
             loadExisting(fillFields = savedInstanceState == null)
-        } else if (savedInstanceState == null) {
-            binding.nameInput.requestFocus()
         }
     }
 
@@ -102,6 +115,12 @@ class CustomPodcastActivity : AppCompatActivity() {
                 binding.coverAction.setText(R.string.custom_cover_change)
             }
         }
+    }
+
+    private fun edit(field: EditText) {
+        field.requestFocus()
+        field.setSelection(field.text.length)
+        getSystemService(InputMethodManager::class.java)?.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)
     }
 
     /** Swap the headphones placeholder for the real picture, filling the square. */

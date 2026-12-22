@@ -113,17 +113,20 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
-            // The accent overlay is layered on in onCreate, so it only reaches a freshly inflated
-            // screen; rebuild so this one recolours under the user straight away.
-            findPreference<Preference>(AppSettings.KEY_EXPRESSIVE_COLOR)?.setOnPreferenceChangeListener { _, _ ->
-                view?.post { activity?.recreate() }
-                true
+            findPreference<Preference>(AppSettings.KEY_COLOR_THEME)?.let { pref ->
+                pref.setSummary(ColorTheme.current(requireContext()).label)
+                pref.setOnPreferenceClickListener {
+                    if (childFragmentManager.findFragmentByTag(ColorThemeDialog.TAG) == null) {
+                        ColorThemeDialog().show(childFragmentManager, ColorThemeDialog.TAG)
+                    }
+                    true
+                }
             }
 
-            // The Material 3 theme already includes the Material You accent, so that switch would do
-            // nothing while it's on: hide it rather than leave a dead control.
-            findPreference<Preference>(AppSettings.KEY_EXPRESSIVE_COLOR)?.isVisible =
-                !ExpressiveTheme.isMaterial3(requireContext())
+            findPreference<Preference>(AppSettings.KEY_SHOW_ADD_BUTTON)?.isVisible =
+                ExpressiveTheme.isMaterial3(requireContext())
+            // The look is layered on in onCreate, so it only reaches a freshly inflated screen; rebuild
+            // so this one changes under the user straight away.
             findPreference<Preference>(AppSettings.KEY_MATERIAL3_THEME)?.setOnPreferenceChangeListener { _, _ ->
                 view?.post { activity?.recreate() }
                 true
@@ -152,6 +155,14 @@ class SettingsActivity : AppCompatActivity() {
                 // Some file pickers don't tag .json as application/json, so offer generic files too.
                 importBackup.launch(arrayOf(BACKUP_MIME, "application/octet-stream", "text/*"))
                 true
+            }
+        }
+
+        /** The cover shape gets a picker that shows the shapes; the rest use the library's lists. */
+        override fun onDisplayPreferenceDialog(preference: Preference) {
+            if (preference.key != AppSettings.KEY_COVER_SHAPE) return super.onDisplayPreferenceDialog(preference)
+            if (childFragmentManager.findFragmentByTag(CoverShapeDialog.TAG) == null) {
+                CoverShapeDialog().show(childFragmentManager, CoverShapeDialog.TAG)
             }
         }
 
