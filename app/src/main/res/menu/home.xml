@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One action on the toolbar plus More options, as the design system allows at most two trailing
-     buttons; Downloads, Listening stats and Settings live in the More menu. -->
+     buttons; New episodes, Downloads, Listening stats and Settings live in the More menu. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -9,6 +9,11 @@
         android:icon="@drawable/ic_add"
         android:title="@string/action_add_podcast"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_new_episodes"
+        android:title="@string/new_episodes_title"
+        app:showAsAction="never" />
 
     <!-- Tinted here rather than in the vector: ic_download doubles as a notification small icon,
          which the system loads with a null theme, so a ?attr colour inside it wouldn't resolve. -->

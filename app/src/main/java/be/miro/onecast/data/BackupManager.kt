@@ -14,7 +14,8 @@ import org.json.JSONObject
  * Writes the library to a portable JSON file and reads one back.
  *
  * A backup holds what can't be fetched again: the subscribed feeds, which episodes are played or
- * part-way through, the Up Next order, the listening stats, and the settings. Episodes are keyed by feed URL + guid
+ * part-way through, the bookmarks, the Up Next order, the listening stats, and the settings.
+ * Episodes are keyed by feed URL + guid
  * (database ids mean nothing on another install), and each stateful episode carries enough of its
  * feed metadata to be recreated even before its feed has been refreshed — or after the feed has
  * dropped it. Untouched episodes are left out; the next refresh brings them back.
@@ -61,6 +62,7 @@ class BackupManager(
     private suspend fun buildBackup(): JSONObject {
         val podcasts = database.podcastDao().getAll().filterNot { it.isLocal }
         val episodes = database.episodeDao().getWithStateForBackup().groupBy { it.podcastId }
+        val bookmarks = database.bookmarkDao().getAll().groupBy { it.episodeId }
         val episodeKeys = HashMap<Long, Pair<String, String>>()
 
         val podcastsJson = JSONArray()
@@ -82,7 +84,8 @@ class BackupManager(
                         .putOpt("transcriptUrl", e.transcriptUrl)
                         .putOpt("transcriptType", e.transcriptType)
                         .put("played", e.isPlayed)
-                        .put("positionMs", e.positionMs),
+                        .put("positionMs", e.positionMs)
+                        .putOpt("bookmarks", bookmarks[e.id]?.let(::buildBookmarks)),
                 )
             }
             podcastsJson.put(
@@ -116,6 +119,16 @@ class BackupManager(
             .put("queue", queueJson)
             .put("listening", buildListening())
             .put(KEY_SETTINGS, buildSettings())
+    }
+
+    private fun buildBookmarks(bookmarks: List<Bookmark>): JSONArray {
+        val json = JSONArray()
+        for (b in bookmarks) {
+            json.put(
+                JSONObject().put("positionMs", b.positionMs).put("note", b.note).put("createdAt", b.createdAt),
+            )
+        }
+        return json
     }
 
     private suspend fun buildListening(): JSONArray {
@@ -210,10 +223,12 @@ class BackupManager(
                 podcastIds[feedUrl] = podcastId
 
                 val episodesJson = p.optJSONArray("episodes") ?: continue
+                val bookmarksByGuid = HashMap<String, JSONArray>()
                 val parsed = (0 until episodesJson.length()).mapNotNull { j ->
                     val e = episodesJson.optJSONObject(j) ?: return@mapNotNull null
                     val guid = e.optString("guid").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                     val audioUrl = e.optString("audioUrl").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    e.optJSONArray("bookmarks")?.let { bookmarksByGuid[guid] = it }
                     Episode(
                         podcastId = podcastId,
                         guid = guid,
@@ -237,6 +252,7 @@ class BackupManager(
                 for (e in parsed) {
                     val id = episodeDao.idForGuid(podcastId, e.guid) ?: continue
                     episodeDao.setPlayState(id, e.isPlayed, if (e.isPlayed) 0 else e.positionMs)
+                    bookmarksByGuid[e.guid]?.let { restoreBookmarks(id, it) }
                     restored++
                 }
             }
@@ -270,6 +286,22 @@ class BackupManager(
             }
         }
         return ImportResult(added, total, restored)
+    }
+
+    /** Adds the backed-up bookmarks that aren't here yet, so restoring twice doesn't double them. */
+    private suspend fun restoreBookmarks(episodeId: Long, json: JSONArray) {
+        val dao = database.bookmarkDao()
+        val here = dao.getForEpisode(episodeId).mapTo(HashSet()) { it.positionMs to it.createdAt }
+        for (i in 0 until json.length()) {
+            val b = json.optJSONObject(i) ?: continue
+            val bookmark = Bookmark(
+                episodeId = episodeId,
+                positionMs = b.optLong("positionMs").coerceAtLeast(0),
+                note = b.optString("note"),
+                createdAt = b.optLong("createdAt"),
+            )
+            if (here.add(bookmark.positionMs to bookmark.createdAt)) dao.insert(bookmark)
+        }
     }
 
     private fun restoreSettings(json: JSONObject) {

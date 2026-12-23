@@ -52,7 +52,7 @@
     <string name="marked_all_played">All episodes marked as played</string>
     <string name="marked_all_unplayed">All episodes marked as unplayed</string>
     <string name="unsubscribe_title">Unsubscribe from \"%1$s\"?</string>
-    <string name="unsubscribe_message">Its episodes and any downloads of them are removed from your phone.</string>
+    <string name="unsubscribe_message">Its episodes are removed from your phone, with any downloads and bookmarks.</string>
     <string name="refresh_failed">Couldn\'t refresh: %1$s</string>
     <string name="this_podcast">this podcast</string>
 
@@ -137,6 +137,12 @@
     <string name="download_channel_progress">Downloads</string>
     <string name="download_channel_alerts">Download problems</string>
 
+    <string name="download_mobile_title">Download using mobile data?</string>
+    <string name="download_mobile_message">You\'re not on Wi-Fi, so this counts towards your data plan.</string>
+    <string name="download_not_on_wifi">Not on Wi-Fi</string>
+    <string name="settings_wifi_only_title">Download on Wi-Fi only</string>
+    <string name="settings_wifi_only_summary">Ask before downloading an episode over mobile data</string>
+
     <!-- Custom podcasts -->
     <string name="custom_create_title">Create a custom podcast</string>
     <string name="custom_create_subtitle">Build your own feed from audio files on your phone</string>
@@ -209,9 +215,9 @@
     <string name="settings_amoled_summary">Turn the grouped cards black too, for an all-black look in dark mode. No effect in light mode.</string>
     <string name="settings_section_backup">Backup</string>
     <string name="settings_backup_export_title">Export backup</string>
-    <string name="settings_backup_export_summary">Save your podcasts, played episodes, listening progress, Up Next, listening stats and settings to a file. Downloads and podcasts you made from your own files aren\'t included.</string>
+    <string name="settings_backup_export_summary">Save your podcasts, played episodes, listening progress, bookmarks, Up Next, listening stats and settings to a file. Downloads and podcasts you made from your own files aren\'t included.</string>
     <string name="settings_backup_import_title">Restore from backup</string>
-    <string name="settings_backup_import_summary">Bring back podcasts, progress, Up Next, listening stats and settings from a backup file.</string>
+    <string name="settings_backup_import_summary">Bring back podcasts, progress, bookmarks, Up Next, listening stats and settings from a backup file.</string>
     <string name="backup_import_confirm_title">Restore this backup?</string>
     <string name="backup_import_confirm_message">Podcasts missing here are added and episode progress from the backup replaces what\'s here. Nothing is removed.</string>
     <string name="backup_import_confirm">Restore</string>
@@ -287,6 +293,33 @@
     <string name="sleep_timer_minutes">%1$d minutes</string>
     <string name="sleep_timer_remaining">Sleep timer, %1$s left</string>
 
+    <!-- Bookmarks -->
+    <string name="bookmarks">Bookmarks</string>
+    <string name="bookmarks_empty_hint">Save a moment in this episode to come back to, or to share as a link.</string>
+    <string name="bookmark_add">Add bookmark</string>
+    <string name="bookmark_add_at">Add bookmark at %1$s</string>
+    <string name="bookmark_at">Bookmark at %1$s</string>
+    <string name="bookmark_note_hint">Note (optional)</string>
+    <string name="bookmark_more">Bookmark options</string>
+    <string name="bookmark_add_note">Add note</string>
+    <string name="bookmark_edit_note">Edit note</string>
+    <string name="bookmark_share">Share link</string>
+    <string name="bookmark_deleted">Bookmark deleted</string>
+
+    <!-- Quick Settings tile and launcher shortcuts -->
+    <string name="tile_nothing_to_play">Nothing to play</string>
+    <string name="tile_playing">Playing</string>
+    <string name="tile_paused">Paused</string>
+    <string name="shortcut_resume">Resume</string>
+    <string name="shortcut_resume_long">Resume episode</string>
+    <string name="shortcut_nothing_to_resume">Nothing to resume yet</string>
+
+    <!-- New episodes screen -->
+    <string name="new_episodes_title">New episodes</string>
+    <string name="new_episodes_empty">You\'re all caught up</string>
+    <string name="new_episodes_empty_hint">Unplayed episodes from all your podcasts show up here.</string>
+    <string name="go_to_podcast">Go to podcast</string>
+
     <!-- Transcript -->
     <string name="transcript">Transcript</string>
     <string name="transcript_loading">Loading transcript…</string>
@@ -360,6 +393,8 @@
     <string name="settings_skip_silence_summary">Trims silent pauses so episodes finish sooner</string>
     <string name="settings_volume_boost_title">Volume boost</string>
     <string name="settings_volume_boost_summary">Makes quiet episodes louder</string>
+    <string name="settings_smart_rewind_title">Smart rewind</string>
+    <string name="settings_smart_rewind_summary">Go back a little when you resume after a long pause: 5 seconds after a minute, up to 30 after a day</string>
     <string name="settings_sleep_shake_title">Shake to restart sleep timer</string>
     <string name="settings_sleep_shake_summary">Shake your phone while the timer runs to start it over</string>
 

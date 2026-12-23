@@ -29,6 +29,7 @@ class PodcastRepository(
     private val episodeDao: EpisodeDao,
     private val queueDao: QueueDao,
     private val listeningDao: ListeningDao,
+    private val bookmarkDao: BookmarkDao,
     private val downloadStore: DownloadStore,
     private val localStore: LocalMediaStore,
     private val httpClient: OkHttpClient = OkHttpClient(),
@@ -53,6 +54,10 @@ class PodcastRepository(
     fun observePodcast(id: Long): Flow<Podcast?> = podcastDao.observeById(id)
     fun observeEpisodes(podcastId: Long): Flow<List<Episode>> = episodeDao.observeForPodcast(podcastId)
     fun observeEpisode(id: Long): Flow<Episode?> = episodeDao.observeById(id)
+
+    /** The newest unplayed episodes across all subscriptions; [limit] keeps huge back catalogues out. */
+    fun observeUnplayed(limit: Int = 500): Flow<List<NewEpisode>> =
+        episodeDao.observeUnplayed(limit).distinctUntilChanged()
 
     suspend fun getPodcast(id: Long): Podcast? = podcastDao.getById(id)
     suspend fun getEpisode(id: Long): Episode? = episodeDao.getById(id)
@@ -458,6 +463,30 @@ class PodcastRepository(
     private fun likePattern(query: String): String =
         "%" + query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
+    // ── Bookmarks ──────────────────────────────────────────────────────────
+
+    fun observeBookmarks(episodeId: Long): Flow<List<Bookmark>> =
+        bookmarkDao.observeForEpisode(episodeId).distinctUntilChanged()
+
+    suspend fun addBookmark(episodeId: Long, positionMs: Long, note: String) {
+        bookmarkDao.insert(
+            Bookmark(
+                episodeId = episodeId,
+                positionMs = positionMs,
+                note = note,
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun setBookmarkNote(id: Long, note: String) = bookmarkDao.setNote(id, note)
+    suspend fun deleteBookmark(id: Long) = bookmarkDao.delete(id)
+
+    /** Undo a delete: the bookmark comes back exactly as it was, unless its episode is gone by now. */
+    suspend fun restoreBookmark(bookmark: Bookmark) {
+        if (episodeDao.getById(bookmark.episodeId) != null) bookmarkDao.insert(bookmark)
+    }
+
     // ── Listening stats ────────────────────────────────────────────────────
 
     fun observeListeningDays(): Flow<List<DayTotal>> = listeningDao.observeDays().distinctUntilChanged()
@@ -492,7 +521,12 @@ class PodcastRepository(
         episodeDao.updatePosition(episodeId, positionMs)
     }
     suspend fun setAllPlayed(podcastId: Long, played: Boolean) = episodeDao.setAllPlayed(podcastId, played)
-    suspend fun savePosition(episodeId: Long, positionMs: Long) = episodeDao.updatePosition(episodeId, positionMs)
+
+    /** [heardAt] is left as it was when null (see [Episode.lastHeardAt]). */
+    suspend fun savePosition(episodeId: Long, positionMs: Long, heardAt: Long?) =
+        if (heardAt == null) episodeDao.updatePosition(episodeId, positionMs)
+        else episodeDao.updatePosition(episodeId, positionMs, heardAt)
+
     suspend fun saveDurationIfUnknown(episodeId: Long, durationMs: Long) =
         episodeDao.updateDurationIfUnknown(episodeId, durationMs)
 

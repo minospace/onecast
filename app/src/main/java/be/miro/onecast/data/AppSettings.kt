@@ -128,6 +128,14 @@ class AppSettings(private val prefs: SharedPreferences) {
     val sleepTimerShake: Boolean
         get() = prefs.getBoolean(KEY_SLEEP_SHAKE, true)
 
+    /** Go back a few seconds when resuming after a long pause (see playback/SmartRewind). */
+    val smartRewind: Boolean
+        get() = prefs.getBoolean(KEY_SMART_REWIND, true)
+
+    /** Ask before downloading an episode over mobile data. */
+    val wifiOnlyDownloads: Boolean
+        get() = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
+
     /** Look for a new Onecast release on GitHub once a day when the app opens. */
     val checkUpdatesAutomatically: Boolean
         get() = prefs.getBoolean(KEY_CHECK_UPDATES, true)
@@ -176,6 +184,8 @@ class AppSettings(private val prefs: SharedPreferences) {
         const val KEY_SKIP_SILENCE = "skip_silence"
         const val KEY_VOLUME_BOOST = "volume_boost"
         const val KEY_SLEEP_SHAKE = "sleep_timer_shake"
+        const val KEY_SMART_REWIND = "smart_rewind"
+        const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
 
         const val COLOR_BLUE = "blue"
         const val COLOR_DYNAMIC = "dynamic"

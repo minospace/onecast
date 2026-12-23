@@ -51,6 +51,12 @@
             app:defaultValue="false" />
 
         <SwitchPreferenceCompat
+            app:key="smart_rewind"
+            app:title="@string/settings_smart_rewind_title"
+            app:summary="@string/settings_smart_rewind_summary"
+            app:defaultValue="true" />
+
+        <SwitchPreferenceCompat
             app:key="sleep_timer_shake"
             app:title="@string/settings_sleep_shake_title"
             app:summary="@string/settings_sleep_shake_summary"
@@ -74,6 +80,16 @@
             app:key="auto_queue_newer"
             app:title="@string/settings_autoqueue_title"
             app:summary="@string/settings_autoqueue_summary"
+            app:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/downloads_title">
+
+        <SwitchPreferenceCompat
+            app:key="wifi_only_downloads"
+            app:title="@string/settings_wifi_only_title"
+            app:summary="@string/settings_wifi_only_summary"
             app:defaultValue="true" />
 
     </PreferenceCategory>

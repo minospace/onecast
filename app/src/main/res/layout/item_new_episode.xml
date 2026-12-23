@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An unplayed episode on the New episodes screen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Onecast.Row.TrailingButton"
+    android:orientation="horizontal">
+
+    <ImageView
+        android:id="@+id/new_art"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/new_title"
+            style="@style/Onecast.Text.ListTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="3" />
+
+        <TextView
+            android:id="@+id/new_meta"
+            style="@style/Onecast.Text.ListSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="2" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/new_queue"
+        style="@style/Onecast.IconButton"
+        android:contentDescription="@string/queue_add"
+        android:src="@drawable/ic_queue_add" />
+
+    <ImageButton
+        android:id="@+id/new_played"
+        style="@style/Onecast.IconButton"
+        android:contentDescription="@string/mark_played"
+        android:src="@drawable/ic_check" />
+</LinearLayout>

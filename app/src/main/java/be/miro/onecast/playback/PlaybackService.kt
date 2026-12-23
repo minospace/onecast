@@ -149,7 +149,7 @@ class PlaybackService : MediaLibraryService() {
         // Media3 player ignores play() in STATE_ENDED, which otherwise leaves every play button
         // (full player, mini-player, widget, notification) dead once an episode reaches the end.
         val library = MediaLibrary(this, repository, settings, scope)
-        session = MediaLibrarySession.Builder(this, ReplayWhenEndedPlayer(player), library).build()
+        session = MediaLibrarySession.Builder(this, SessionPlayer(player, ::rewindOnResume), library).build()
             .also(library::announceChanges)
         restoreLastEpisode(player)
         // Keep the head of Up Next lined up behind the current episode, re-checked whenever the
@@ -234,7 +234,7 @@ class PlaybackService : MediaLibraryService() {
         loudness = null
         runCatching { unregisterReceiver(screenOnReceiver) }
         session?.let {
-            saveCurrentPosition(it.player)
+            saveCurrentPosition(it.player, heard = it.player.playWhenReady)
             listening.stop(it.player.currentPosition, SystemClock.elapsedRealtime())
         }
         session?.run {
@@ -412,12 +412,17 @@ class PlaybackService : MediaLibraryService() {
                 // keep the exact spot it was left at — the periodic save can be seconds behind. A
                 // finished one was already marked played and reset to the start.
                 if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && oldId != endedEpisodeId) {
-                    persistPosition(oldId, oldPosition.positionMs, 0L)
+                    persistPosition(
+                        oldId, oldPosition.positionMs, 0L,
+                        heardAt = if (player.playWhenReady) System.currentTimeMillis() else null,
+                    )
                 }
             } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 // A seek while paused is otherwise never saved (saves follow play/pause and the
                 // while-playing loop), and the widget's progress bar would stay where it was.
                 saveCurrentPosition(player)
+                // The user picked this spot while paused: smart rewind leaves it alone.
+                if (!player.playWhenReady && newId != null) positionChosen(newId)
                 pushWidgetState(player, progressOnly = true)
             }
         }
@@ -442,7 +447,11 @@ class PlaybackService : MediaLibraryService() {
                 if (isPlaying && MediaItems.episodeId(player.currentMediaItem) == endedEpisodeId) {
                     endedEpisodeId = -1L // replaying it: its position counts again
                 }
-                saveCurrentPosition(player)
+                // Also "not playing" while a new episode buffers, which hasn't been heard yet; only a
+                // pause, or another app taking over the sound (a call), ends a stretch of listening.
+                val stopped = !isPlaying && (!player.playWhenReady ||
+                    player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE)
+                saveCurrentPosition(player, heard = stopped)
                 pushWidgetState(player)
                 if (isPlaying) MediaItems.episodeId(player.currentMediaItem)?.let { ensureNextQueued(it) }
             }
@@ -450,6 +459,14 @@ class PlaybackService : MediaLibraryService() {
             // once, right here, and then left alone instead of waking up every few seconds.
             if (isPlaying) startProgressLoop() else stopProgressLoop()
             updateTicker()
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            // The call is over and playback carries on by itself, without anyone pressing play.
+            val player = session?.player ?: return
+            if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && player.playWhenReady) {
+                rewindOnResume(player)
+            }
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
@@ -474,7 +491,7 @@ class PlaybackService : MediaLibraryService() {
     /**
      * Fallback for when nothing was lined up in time (see [syncUpNext]) — e.g. an episode queued in
      * the last seconds: autoplay the head of Up Next once the current episode has ended. With an
-     * empty queue nothing loads, so the finished item stays put and [ReplayWhenEndedPlayer] can
+     * empty queue nothing loads, so the finished item stays put and [SessionPlayer] can
      * replay it.
      */
     private suspend fun advanceToQueuedEpisode(player: Player, autoplay: Boolean = true) {
@@ -523,7 +540,7 @@ class PlaybackService : MediaLibraryService() {
                 delay(PROGRESS_SAVE_INTERVAL_MS)
                 val player = session?.player ?: break
                 if (!player.isPlaying) break
-                saveCurrentPosition(player)
+                saveCurrentPosition(player, heard = true)
                 listening.flushIfDue(player.currentPosition, SystemClock.elapsedRealtime())
                 // Keep the home-screen widget's progress bar advancing — but only while someone can
                 // see it. Playback holds a wake lock, so with the screen off this loop keeps running
@@ -542,27 +559,83 @@ class PlaybackService : MediaLibraryService() {
     /** The episode that last played to its end, whose position must not be written back. */
     private var endedEpisodeId = -1L
 
-    /** Reads playback position on the player thread, then persists off the main thread. */
-    private fun saveCurrentPosition(player: Player) {
+    /**
+     * Reads playback position on the player thread, then persists off the main thread. [heard] when
+     * the episode was being listened to up to this position (see [rewindOnResume]).
+     */
+    private fun saveCurrentPosition(player: Player, heard: Boolean = false) {
         val item: MediaItem = player.currentMediaItem ?: return
         val episodeId = MediaItems.episodeId(item) ?: return
         // A finished episode should resume from the start, not its very end. setPlayed (on
         // STATE_ENDED) clears this too, but the two writes race, so make this one authoritative.
         val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
         val duration = player.duration.takeIf { it > 0 } ?: 0L
-        persistPosition(episodeId, position, duration)
+        val now = System.currentTimeMillis()
+        if (heard) lastHeard = Heard(episodeId, now)
+        persistPosition(episodeId, position, duration, heardAt = if (heard) now else null)
     }
 
     /**
      * On the app's scope, not this service's: the save from [onDestroy] would otherwise be
      * cancelled along with the service scope before it ever ran.
      */
-    private fun persistPosition(episodeId: Long, position: Long, duration: Long) {
+    private fun persistPosition(episodeId: Long, position: Long, duration: Long, heardAt: Long?) {
         val repository = repository
         (application as OnecastApp).appScope.launch {
-            repository.savePosition(episodeId, position)
+            repository.savePosition(episodeId, position, heardAt)
             if (duration > 0) repository.saveDurationIfUnknown(episodeId, duration)
         }
+    }
+
+    // ── Smart rewind ───────────────────────────────────────────────────────
+
+    /** When [episodeId] was last heard; [at] is 0 when there's nothing to rewind for. */
+    private data class Heard(val episodeId: Long, val at: Long)
+
+    /** The episode last heard or moved here. Any other one's time is in the database. */
+    private var lastHeard: Heard? = null
+
+    /**
+     * The current episode starts playing again: go back a little when it's been a while, so the user
+     * can pick up the thread. Runs from every way of resuming, and starting another episode can reach
+     * it twice (from "play" and from [followPodcast]), so the first call claims the episode by
+     * setting [lastHeard] to now.
+     */
+    private fun rewindOnResume(player: Player) {
+        val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        val known = lastHeard?.takeIf { it.episodeId == episodeId }
+        lastHeard = Heard(episodeId, System.currentTimeMillis())
+        if (!settings.smartRewind) return
+        if (known != null) {
+            rewindAfter(player, known.at)
+            return
+        }
+        scope.launch {
+            val heardAt = repository.getEpisode(episodeId)?.lastHeardAt ?: return@launch
+            if (MediaItems.episodeId(player.currentMediaItem) == episodeId) rewindAfter(player, heardAt)
+        }
+    }
+
+    private fun rewindAfter(player: Player, heardAt: Long) {
+        if (heardAt <= 0L) return
+        val amount = SmartRewind.amountMs(System.currentTimeMillis() - heardAt)
+        if (amount == 0L) return
+        val position = player.currentPosition
+        // Not back into an intro the podcast skips.
+        val introMs = (currentPodcast?.skipIntroSeconds ?: 0) * 1000L
+        val target = (position - amount).coerceAtLeast(minOf(introMs, position))
+        if (target >= position) return
+        player.seekTo(target)
+        // Saved at once: paused again before it even buffered, it would otherwise go back a second
+        // time the next time the app starts.
+        val episodeId = MediaItems.episodeId(player.currentMediaItem) ?: return
+        persistPosition(episodeId, target, 0L, heardAt = System.currentTimeMillis())
+    }
+
+    private fun positionChosen(episodeId: Long) {
+        lastHeard = Heard(episodeId, 0L)
+        val position = session?.player?.currentPosition ?: return
+        persistPosition(episodeId, position, 0L, heardAt = 0L)
     }
 
     // ── Listening stats ────────────────────────────────────────────────────
@@ -630,6 +703,8 @@ class PlaybackService : MediaLibraryService() {
                     first = false
                     if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
                     skipIntro(player, podcast)
+                    // Started while something was already playing, so nobody pressed play for it.
+                    if (player.playWhenReady) rewindOnResume(player)
                 } else if (previous != null && podcast != null && previous.playbackSpeed != podcast.playbackSpeed) {
                     // The podcast's speed was just changed (its settings sheet): this episode follows.
                     player.setPlaybackSpeed(speed)
@@ -832,20 +907,26 @@ class PlaybackService : MediaLibraryService() {
 }
 
 /**
- * Makes "play" replay a finished episode instead of doing nothing. A Media3 [Player] ignores
+ * The player as the session's controllers see it. Makes "play" replay a finished episode instead of
+ * doing nothing, and tells [onResume] when a paused one starts again. A Media3 [Player] ignores
  * `play()` / `setPlayWhenReady(true)` while in [Player.STATE_ENDED], so seek back to the start
  * first. Both entry points are overridden because the session, notification and app controls
  * reach the player through different ones.
  */
-private class ReplayWhenEndedPlayer(player: Player) : ForwardingPlayer(player) {
+private class SessionPlayer(player: Player, private val onResume: (Player) -> Unit) : ForwardingPlayer(player) {
     override fun play() {
         restartIfEnded()
+        val resuming = !playWhenReady
         super.play()
+        // After it, so the seek counts as one while playing rather than the user's own choice.
+        if (resuming) onResume(this)
     }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
         if (playWhenReady) restartIfEnded()
+        val resuming = playWhenReady && !getPlayWhenReady()
         super.setPlayWhenReady(playWhenReady)
+        if (resuming) onResume(this)
     }
 
     private fun restartIfEnded() {

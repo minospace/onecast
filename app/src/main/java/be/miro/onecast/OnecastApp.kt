@@ -85,6 +85,7 @@ class OnecastApp : Application() {
             database.episodeDao(),
             database.queueDao(),
             database.listeningDao(),
+            database.bookmarkDao(),
             downloadStore,
             localStore,
             // A disk cache lets feed refreshes ask "changed since last time?" and get a tiny 304

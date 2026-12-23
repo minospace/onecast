@@ -21,6 +21,14 @@ built with Samsung's own One UI design language instead of generic Material Desi
 - **Track what you've listened to** — episodes are marked played automatically when they finish,
   or you can mark them manually or in bulk. Playback position is remembered per episode, and you
   can hide already-played episodes per podcast.
+- **New episodes** — everything you haven't played yet from all your podcasts in one list, newest
+  first, to queue or mark as played with one tap.
+- **Bookmarks** — save a moment in an episode with a note, jump back to it, or share a link that
+  starts there.
+- **Smart rewind** — after a longer pause, playback goes back a few seconds so you can pick up the
+  thread.
+- **Downloads** for offline listening, only when you ask, with a question first when you're on
+  mobile data.
 - **New-episode notifications** for the podcasts you choose. Onecast checks once a day in the
   background and never downloads anything on its own.
 - **Android Auto** (experimental, not tested in a real car): browse Up Next, your downloads and your podcasts from the car, or ask for one by
@@ -30,6 +38,8 @@ built with Samsung's own One UI design language instead of generic Material Desi
   most-listened podcasts. They stay on your phone.
 - **Home-screen widget (WIP)** showing the current or last-played episode with play/pause and skip
   controls, always in sync with whatever started playback (app, lock screen, or the widget).
+- **Quick Settings tile** to play or pause, and **app shortcuts** (long-press the icon) for Resume,
+  Up Next and Downloads.
 - Follows your phone's **light/dark** setting automatically.
 
 ## Install

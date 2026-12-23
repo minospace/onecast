@@ -308,10 +308,8 @@ class PodcastActivity : MediaActivity() {
         }
     }
 
-    private fun enqueueDownload(episode: Episode, includeVideo: Boolean) {
-        downloads.enqueue(episode.id, includeVideo)
-        toast(getString(R.string.downloads_started))
-    }
+    private fun enqueueDownload(episode: Episode, includeVideo: Boolean) =
+        enqueueDownload(episode.id, includeVideo) { toast(getString(R.string.downloads_started)) }
 
     /** Change Up Next, then offer to undo it — putting the episode back exactly where it was. */
     private fun queueChange(

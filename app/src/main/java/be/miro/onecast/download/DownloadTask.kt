@@ -14,6 +14,8 @@ data class DownloadTask(
     val state: DownloadState,
     /** The user asked for the video version — only ever true for an episode that has one. */
     val includeVideo: Boolean = false,
+    /** The user agreed to this one going over mobile data. */
+    val mobileDataAllowed: Boolean = false,
     val title: String = "",
     val podcastTitle: String = "",
     val artworkUrl: String? = null,

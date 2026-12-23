@@ -149,6 +149,8 @@ class PlayerConnection(
         c.clearMediaItems()
     }
 
+    fun play() = withController { it.play() }
+
     fun togglePlayPause() = withController { c ->
         if (c.isPlaying) c.pause() else c.play()
     }

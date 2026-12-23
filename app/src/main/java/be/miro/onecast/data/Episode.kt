@@ -41,6 +41,11 @@ data class Episode(
     val isPlayed: Boolean = false,
     /** Resume position in milliseconds. */
     val positionMs: Long = 0,
+    /**
+     * When it was last heard at [positionMs] (epoch millis), which decides how far smart rewind goes
+     * back; 0 when unknown, or when the user has since moved the position themselves.
+     */
+    val lastHeardAt: Long = 0,
     /** Per-episode artwork (itunes:image on the item); falls back to the podcast art when null. */
     val imageUrl: String? = null,
     /** Chapter markers (inline PSC chapters, or fetched from [chaptersUrl]). */

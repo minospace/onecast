@@ -2,10 +2,12 @@ package be.miro.onecast.ui
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import be.miro.onecast.R
 import be.miro.onecast.appSettings
 import be.miro.onecast.data.AppSettings
 import be.miro.onecast.data.PodcastRepository
 import be.miro.onecast.download.EpisodeDownloader
+import be.miro.onecast.download.isOnMobileData
 import be.miro.onecast.episodeDownloads
 import be.miro.onecast.playback.PlayerConnection
 import be.miro.onecast.podcastRepository
@@ -23,6 +25,27 @@ abstract class MediaActivity : AppCompatActivity() {
     protected val settings: AppSettings get() = appSettings
 
     protected val downloads: EpisodeDownloader get() = episodeDownloads
+
+    /**
+     * Starts a download the user asked for. On mobile data it asks first, unless Settings →
+     * "Download on Wi-Fi only" is off; [onStarted] runs once it's really on its way.
+     */
+    protected fun enqueueDownload(episodeId: Long, includeVideo: Boolean, onStarted: () -> Unit = {}) {
+        if (!settings.wifiOnlyDownloads || !isOnMobileData(this)) {
+            downloads.enqueue(episodeId, includeVideo)
+            onStarted()
+            return
+        }
+        DialogBuilder(this)
+            .setTitle(R.string.download_mobile_title)
+            .setMessage(R.string.download_mobile_message)
+            .setPositiveButton(R.string.downloads_download) { _, _ ->
+                downloads.enqueue(episodeId, includeVideo, mobileDataAllowed = true)
+                onStarted()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 
     /**
      * Deletes an episode's download without pulling the rug out from under the player: if it's the

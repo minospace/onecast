@@ -2,6 +2,8 @@ package be.miro.onecast.download
 
 import android.content.Context
 import android.os.SystemClock
+import be.miro.onecast.R
+import be.miro.onecast.appSettings
 import be.miro.onecast.data.PodcastRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -69,13 +71,20 @@ class EpisodeDownloader(
      * Queue an episode for download (no-op if it's already queued or downloading). [includeVideo]
      * asks for the video version of an episode that publishes video separately from its audio; a
      * plain video enclosure is one file with both tracks, so there's nothing to choose there.
+     *
+     * With "Download on Wi-Fi only" on, ask first and pass the answer as [mobileDataAllowed] (see
+     * `MediaActivity.enqueueDownload`). Without it, a download whose turn comes once the phone has
+     * left Wi-Fi fails, to be retried, instead of quietly using mobile data.
      */
-    fun enqueue(episodeId: Long, includeVideo: Boolean = false) {
+    fun enqueue(episodeId: Long, includeVideo: Boolean = false, mobileDataAllowed: Boolean = false) {
         synchronized(lock) {
             if (_tasks.value.any { it.episodeId == episodeId && it.state != DownloadState.FAILED }) return
             // A previous failed attempt for the same episode is replaced by this fresh one.
             _tasks.value = _tasks.value.filterNot { it.episodeId == episodeId } +
-                DownloadTask(episodeId, DownloadState.QUEUED, includeVideo = includeVideo)
+                DownloadTask(
+                    episodeId, DownloadState.QUEUED,
+                    includeVideo = includeVideo, mobileDataAllowed = mobileDataAllowed,
+                )
         }
         DownloadNotifications.clearFailure(appContext, episodeId)
         DownloadService.start(appContext)
@@ -157,6 +166,12 @@ class EpisodeDownloader(
             }
             if (!episode.downloadPath.isNullOrBlank() && File(episode.downloadPath).exists()) {
                 removeAttempt(attempt)
+                return
+            }
+
+            if (!task.mobileDataAllowed && appContext.appSettings.wifiOnlyDownloads && isOnMobileData(appContext)) {
+                loadMetadata(episodeId)
+                failAttempt(attempt, appContext.getString(R.string.download_not_on_wifi))
                 return
             }
 

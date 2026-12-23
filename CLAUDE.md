@@ -71,10 +71,11 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 
 ```
 app/src/main/java/be/miro/onecast/
-  data/        Room entities (Podcast, Episode), DAOs, AppDatabase, PodcastRepository
+  data/        Room entities (Podcast, Episode, Bookmark), DAOs, AppDatabase, PodcastRepository
   feed/        ItunesSearchClient (iTunes Search API), RssParser (XmlPullParser), FeedFetcher
   playback/    PlaybackService (Media3 MediaLibraryService), PlayerConnection, MediaItems,
-               MediaLibrary (browse tree + voice), ArtworkProvider, ListeningTracker (stats)
+               MediaLibrary (browse tree + voice), ArtworkProvider, ListeningTracker (stats),
+               SmartRewind, PlaybackTileService (Quick Settings tile)
   refresh/     FeedRefreshWorker (daily WorkManager refresh), EpisodeNotifications
   download/    EpisodeDownloader (queue + OkHttp), DownloadService (foreground + live
                notification), DownloadStore (files), DownloadNotifications
@@ -83,6 +84,7 @@ app/src/main/java/be/miro/onecast/
     search/    SearchActivity + SearchResultAdapter   — add a podcast (iTunes search + RSS URL)
     podcast/   PodcastActivity + EpisodeAdapter        — detail screen + episode list
     player/    PlayerActivity, MiniPlayerView          — now-playing UI
+    newepisodes/ NewEpisodesActivity + adapter         — unplayed episodes from every podcast
     downloads/ DownloadsActivity + DownloadsAdapter    — offline episodes + downloads in flight
     subscriptions/ PodcastGridAdapter
     stats/     StatsActivity, WeekChartView, ListeningStats — listening stats
@@ -143,7 +145,8 @@ app/src/main/java/be/miro/onecast/
     sentence of consequence, the confirm button repeats the verb. Destructive ones use
     `AlertDialog.Builder.showDestructive()` (`ui/Feedback.kt`) for the `danger` button colour.
   - Anything the user can take back (marking played, Up Next changes) confirms with
-    `showUndo(...)` — a snackbar with Undo — and restores the exact prior state
+    `showUndo(...)` — a snackbar with Undo (from inside a sheet it's placed above the sheet, which
+    would otherwise hide it) — and restores the exact prior state
     (`PodcastRepository.restorePlayedState`, `queueSlot`/`restoreQueueSlot`).
   - Toolbars carry **at most one action icon plus More options**; everything else goes in the
     overflow menu. List screens and the custom podcast editor use the expanded app bar; search stays collapsed.
@@ -365,6 +368,18 @@ app/src/main/java/be/miro/onecast/
   episode starts (not on an audio/video source swap) and a changed speed at once. An episode with no
   podcast speed starts at `AppSettings.playbackSpeed`, which follows the speed chip. The outro is
   skipped only when playback *runs into* it (a seek into it is left alone).
+- **Smart rewind** (Settings → Playback, on by default; amounts in `playback/SmartRewind`): the service
+  rewinds on resume by how long ago the episode was *last heard*: `lastHeard` in memory,
+  `episodes.lastHeardAt` across processes. Every way of resuming goes through `SessionPlayer`'s
+  `play()`, the end of a suppression (a call) or `followPodcast`; the first call claims the rewind,
+  so it can't happen twice. A seek while paused sets it to 0: the user picked that spot. The rewind
+  saves `lastHeardAt` at once, or pausing before it buffers makes the next process rewind again.
+- **Quick Settings tile** (`PlaybackTileService`) shows `WidgetState`, like the widget, and toggles
+  through a `MediaController`. **App shortcuts** are static (`res/xml/shortcuts.xml`); Resume and
+  Up Next are actions `MainActivity.handleShortcut` takes, Downloads opens with Home behind it.
+- **Bookmarks** (`data/Bookmark`, `ui/player/BookmarkSheet`) belong to an episode and go with it on
+  an unsubscribe. A shared one is the episode's *audio* URL with a `#t=<seconds>` media fragment,
+  because feeds' web pages aren't stored.
 - Skip silence (`ExoPlayer.skipSilenceEnabled`) and volume boost (a `LoudnessEnhancer` on the
   player's audio session) follow their preferences live through a prefs listener in the service.
 - `PlaybackService` persists resume position periodically and on play/pause changes, and
@@ -460,8 +475,9 @@ playback, video podcasts (audio first, with a toggle to watch), in-app updates f
 silence + volume boost, per-podcast speed / intro / outro, Podcasting 2.0 transcripts (`feed/TranscriptParser`: VTT, SRT,
 JSON, HTML/text; fetched on demand, cached in memory; `ui/player/TranscriptSheet`), OPML import/export
 (`data/OpmlManager`; import adds feeds stale and lets the refresh pass fetch them), daily background refresh with
-opt-in new-episode notifications, a browsable library for Android Auto and voice, listening stats, JSON backup export/import in
-Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next, listening stats,
+opt-in new-episode notifications, a New episodes list, bookmarks with notes, smart rewind, a Quick
+Settings tile and app shortcuts, a browsable library for Android Auto and voice, listening stats, JSON backup export/import in
+Settings (`data/BackupManager`: feeds, played/progress keyed by feed URL + guid, Up Next, bookmarks, listening stats,
 preferences; import merges and never deletes; local podcasts and downloads are left out).
 
 Planned but not started: see `TODO.md`.
@@ -470,6 +486,9 @@ Planned but not started: see `TODO.md`.
 episode with video asks before downloading: a choice of versions when audio and video are separate
 files, otherwise a confirmation that the (much larger) video file is what gets saved;
 `episodes.downloadHasVideo` records which one landed on disk.
+With Settings → "Download on Wi-Fi only" (on by default) a download on mobile data asks first
+(`MediaActivity.enqueueDownload`: start every download through it). One still queued when Wi-Fi drops
+fails with "Not on Wi-Fi" and can be retried; the one already running carries on.
 `EpisodeDownloader` runs one download at a time off an in-memory queue (progress is far too chatty
 to persist; only the finished file's path/size/timestamp land on the `episodes` row).
 `DownloadService` exists solely to hold the foreground-service notification that mirrors that queue

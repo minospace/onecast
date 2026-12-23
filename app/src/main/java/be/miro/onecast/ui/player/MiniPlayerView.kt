@@ -108,7 +108,7 @@ class MiniPlayerView @JvmOverloads constructor(
         val signature = settings.coverShape + "|" + settings.wavyProgress
         if (signature == appliedStyle) return
         appliedStyle = signature
-        val shape = CoverShapes.resolve(settings.coverShape, if (material3) CoverShape.CIRCLE else null)
+        val shape = CoverShapes.resolve(settings.coverShape, CoverShapes.miniPlayerDefault(context))
         // Concentric with the card: its 18dp radius (radius-md) minus the 6dp padding leaves the
         // 12dp thumbnail radius (radius-sm), which also matches the placeholder drawable.
         CoverShapes.apply(art, shape, DesignTokens.radiusSm(context))

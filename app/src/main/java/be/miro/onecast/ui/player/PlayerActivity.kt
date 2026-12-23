@@ -125,6 +125,9 @@ class PlayerActivity : MediaActivity() {
         binding.playerSleepTimer.setOnClickListener { showSleepTimerPicker() }
         // Tabular digits: the countdown changes every second and shouldn't jiggle the chip row.
         binding.playerSleepTimer.fontFeatureSettings = "tnum"
+        binding.playerBookmarks.setOnClickListener {
+            playerConnection.currentEpisodeId()?.let { BookmarkSheet.show(this, it) }
+        }
         binding.playerTranscript.setOnClickListener {
             transcriptEpisodeId?.let { TranscriptSheet.show(this, it) }
         }

@@ -3,6 +3,7 @@ package be.miro.onecast.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import be.miro.onecast.playback.PlaybackTileService
 
 /**
  * Snapshot of "what the widget should currently show," persisted so the widget renders
@@ -75,10 +76,12 @@ data class WidgetState(
         }
 
         /**
-         * Pushes the saved state to every placed widget. [progressOnly] sends just the moving
+         * Pushes the saved state to every placed widget and the Quick Settings tile. [progressOnly] sends just the moving
          * position (see [OnecastWidgetProvider.refreshProgress]) for the periodic playback ticks.
          */
         fun notifyWidgets(context: Context, progressOnly: Boolean = false) {
+            // The Quick Settings tile shows no position, so the periodic ticks don't concern it.
+            if (!progressOnly) PlaybackTileService.requestUpdate(context)
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, OnecastWidgetProvider::class.java))
             if (ids.isEmpty()) return

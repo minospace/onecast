@@ -83,6 +83,10 @@ interface EpisodeDao {
     @Query("UPDATE episodes SET positionMs = :positionMs WHERE id = :id")
     suspend fun updatePosition(id: Long, positionMs: Long)
 
+    /** As [updatePosition], also recording when the episode was heard there (see [Episode.lastHeardAt]). */
+    @Query("UPDATE episodes SET positionMs = :positionMs, lastHeardAt = :heardAt WHERE id = :id")
+    suspend fun updatePosition(id: Long, positionMs: Long, heardAt: Long)
+
     @Query("UPDATE episodes SET durationMs = :durationMs WHERE id = :id AND durationMs <= 0")
     suspend fun updateDurationIfUnknown(id: Long, durationMs: Long)
 
@@ -162,6 +166,21 @@ interface EpisodeDao {
         return episodes.zip(ids).filter { (_, id) -> id > 0 }.map { (e, id) -> e.copy(id = id) }
     }
 
+    // ── New episodes ───────────────────────────────────────────────────────
+
+    /**
+     * Unplayed episodes of every subscribed feed, newest first. A podcast the user built is left
+     * out: nothing new ever comes out for it, and its dates only say when the files were added.
+     */
+    @Query(
+        "SELECT e.id, e.podcastId, e.title, e.imageUrl, e.pubDate, e.durationMs, e.positionMs, " +
+            "p.title AS podcastTitle, p.artworkUrl AS podcastArtwork " +
+            "FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.isPlayed = 0 AND p.isLocal = 0 " +
+            "ORDER BY e.pubDate DESC, e.id DESC LIMIT :limit",
+    )
+    fun observeUnplayed(limit: Int): Flow<List<NewEpisode>>
+
     // ── Media library (Android Auto, voice) ────────────────────────────────
 
     /**
@@ -198,13 +217,13 @@ interface EpisodeDao {
     // ── Backup ─────────────────────────────────────────────────────────────
 
     /**
-     * Every feed episode carrying state worth backing up: played, part-way through, or in Up Next.
+     * Every feed episode carrying state worth backing up: played, part-way through, in Up Next or bookmarked.
      * Untouched episodes are left out — the feed brings them back on the next refresh.
      */
     @Query(
         "SELECT e.* FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
             "WHERE p.isLocal = 0 AND (e.isPlayed = 1 OR e.positionMs > 0 " +
-            "OR e.id IN (SELECT episodeId FROM queue))",
+            "OR e.id IN (SELECT episodeId FROM queue) OR e.id IN (SELECT episodeId FROM bookmarks))",
     )
     suspend fun getWithStateForBackup(): List<Episode>
 

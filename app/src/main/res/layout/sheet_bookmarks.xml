@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The playing episode's bookmarks (see ui/player/BookmarkSheet). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:alpha="0.6"
+            android:background="@drawable/grabber" />
+    </FrameLayout>
+
+    <TextView
+        style="?attr/onecastHeadlineStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:text="@string/bookmarks" />
+
+    <TextView
+        android:id="@+id/bookmark_empty"
+        style="@style/Onecast.Text.Body.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:paddingHorizontal="24dp"
+        android:text="@string/bookmarks_empty_hint"
+        android:visibility="gone" />
+
+    <be.miro.onecast.ui.MaxHeightRecyclerView
+        android:id="@+id/bookmark_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:maxHeight="@dimen/sheet_list_max_height"
+        android:scrollbars="none" />
+
+    <Button
+        android:id="@+id/bookmark_add"
+        style="?attr/onecastButtonFilledStyle"
+        android:layout_width="match_parent"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="8dp"
+        android:fontFeatureSettings="tnum"
+        android:text="@string/bookmark_add" />
+</LinearLayout>

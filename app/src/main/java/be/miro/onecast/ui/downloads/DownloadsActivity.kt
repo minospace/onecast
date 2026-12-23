@@ -47,7 +47,7 @@ class DownloadsActivity : MediaActivity() {
             onDelete = ::confirmDelete,
             onCancel = { downloads.cancel(it.episodeId) },
             // Retry what the user originally asked for, video choice included.
-            onRetry = { downloads.enqueue(it.episodeId, it.includeVideo) },
+            onRetry = { enqueueDownload(it.episodeId, it.includeVideo) },
             onShare = { shareDownloadedEpisode(this, it.episode) },
         )
         binding.downloadList.layoutManager = LinearLayoutManager(this)

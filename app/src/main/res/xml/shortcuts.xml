@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on the launcher icon. Android starts the intents in order, so Home ends up behind
+     Downloads. The first two are actions of MainActivity (see handleShortcut). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="resume"
+        android:icon="@drawable/ic_shortcut_resume"
+        android:shortcutShortLabel="@string/shortcut_resume"
+        android:shortcutLongLabel="@string/shortcut_resume_long">
+        <intent
+            android:action="be.miro.onecast.action.RESUME"
+            android:targetClass="be.miro.onecast.ui.MainActivity"
+            android:targetPackage="be.miro.onecast" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="up_next"
+        android:icon="@drawable/ic_shortcut_up_next"
+        android:shortcutShortLabel="@string/queue_title"
+        android:shortcutLongLabel="@string/queue_title">
+        <intent
+            android:action="be.miro.onecast.action.UP_NEXT"
+            android:targetClass="be.miro.onecast.ui.MainActivity"
+            android:targetPackage="be.miro.onecast" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="downloads"
+        android:icon="@drawable/ic_shortcut_downloads"
+        android:shortcutShortLabel="@string/downloads_title"
+        android:shortcutLongLabel="@string/downloads_title">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="be.miro.onecast.ui.MainActivity"
+            android:targetPackage="be.miro.onecast" />
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="be.miro.onecast.ui.downloads.DownloadsActivity"
+            android:targetPackage="be.miro.onecast" />
+    </shortcut>
+</shortcuts>

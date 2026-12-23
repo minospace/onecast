@@ -139,7 +139,15 @@
             android:drawableStart="@drawable/ic_queue"
             android:text="@string/action_queue" />
 
-        <!-- What this episode has on offer comes and goes, so it follows the two that are always there. -->
+        <Button
+            android:id="@+id/player_bookmarks"
+            style="?attr/onecastChipStyle"
+            android:layout_width="wrap_content"
+            android:layout_marginStart="8dp"
+            android:drawableStart="@drawable/ic_bookmark"
+            android:text="@string/bookmarks" />
+
+        <!-- What this episode has on offer comes and goes, so it follows the ones that are always there. -->
         <Button
             android:id="@+id/player_chapter"
             style="?attr/onecastChipStyle"

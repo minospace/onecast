@@ -19,8 +19,10 @@ import be.miro.onecast.R
 import be.miro.onecast.appUpdates
 import be.miro.onecast.databinding.ActivityMainBinding
 import be.miro.onecast.ui.downloads.DownloadsActivity
+import be.miro.onecast.ui.newepisodes.NewEpisodesActivity
 import be.miro.onecast.ui.player.PlayerActivity
 import be.miro.onecast.ui.podcast.PodcastActivity
+import be.miro.onecast.ui.queue.QueueSheet
 import be.miro.onecast.ui.search.SearchActivity
 import be.miro.onecast.ui.stats.StatsActivity
 import be.miro.onecast.ui.subscriptions.PodcastGridAdapter
@@ -55,8 +57,26 @@ class MainActivity : MediaActivity() {
 
         // Only on a fresh start: a rotation or theme recreate would otherwise ask again right after
         // the user said no.
-        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
+        if (savedInstanceState == null) {
+            requestNotificationPermissionIfNeeded()
+            handleShortcut()
+        }
         observe()
+    }
+
+    /**
+     * A launcher shortcut (res/xml/shortcuts.xml). Android starts those in a fresh task, so they only
+     * ever arrive in onCreate; reopening the app from Recents replays the intent, which isn't one.
+     */
+    private fun handleShortcut() {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            ACTION_RESUME ->
+                // The service has the last episode loaded (or loads it when it starts).
+                if (settings.lastEpisodeId >= 0) playerConnection.play()
+                else showMessage(this, R.string.shortcut_nothing_to_resume)
+            ACTION_UP_NEXT -> QueueSheet.show(this)
+        }
     }
 
     override fun onResume() {
@@ -140,6 +160,10 @@ class MainActivity : MediaActivity() {
                 startActivity(Intent(this, SearchActivity::class.java))
                 true
             }
+            R.id.action_new_episodes -> {
+                NewEpisodesActivity.start(this)
+                true
+            }
             R.id.action_downloads -> {
                 DownloadsActivity.start(this)
                 true
@@ -187,6 +211,10 @@ class MainActivity : MediaActivity() {
     }
 
     private companion object {
+        // Also spelled out in res/xml/shortcuts.xml.
+        const val ACTION_RESUME = "be.miro.onecast.action.RESUME"
+        const val ACTION_UP_NEXT = "be.miro.onecast.action.UP_NEXT"
+
         /** Process-wide, not per-instance: the sweep only needs to happen once per app start. */
         var prunedDownloads = false
     }

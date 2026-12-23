@@ -1,5 +1,6 @@
 package be.miro.onecast.ui.player
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Outline
@@ -14,6 +15,7 @@ import android.os.Build
 import android.view.View
 import android.view.ViewOutlineProvider
 import be.miro.onecast.R
+import be.miro.onecast.ui.Material3
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -122,6 +124,10 @@ object CoverShapes {
      */
     fun resolve(key: String?, themeDefault: CoverShape? = null): CoverShape? =
         CoverShape.fromKey(key) ?: themeDefault
+
+    /** The theme's own shape for the mini-player's cover: a circle under M3, else a rounded square. */
+    fun miniPlayerDefault(context: Context): CoverShape? =
+        if (Material3.isActive(context)) CoverShape.CIRCLE else null
 
     /** The shape last given to [view] by [apply], or null for a rounded square. */
     fun shapeOf(view: View): CoverShape? = view.getTag(R.id.cover_shape) as? CoverShape

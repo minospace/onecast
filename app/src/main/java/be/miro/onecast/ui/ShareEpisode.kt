@@ -35,3 +35,24 @@ fun shareDownloadedEpisode(context: Context, episode: Episode) {
         Intent.createChooser(sendIntent, context.getString(R.string.downloads_share)),
     )
 }
+
+/** False for an episode of a podcast the user built: its audio is only a file on this phone. */
+val Episode.canShareLink: Boolean
+    get() = audioUrl.startsWith("http://") || audioUrl.startsWith("https://")
+
+/**
+ * Shares a link to the episode's audio that starts at [positionMs]. The time is a media fragment
+ * (`#t=754`), which browsers follow when they open an audio file; feeds have no other link that can
+ * carry one.
+ */
+fun shareEpisodeAt(context: Context, episode: Episode, positionMs: Long, note: String) {
+    if (!episode.canShareLink) return
+    val link = episode.audioUrl.substringBefore('#') + "#t=" + positionMs / 1000
+    val moment = listOf(Format.clock(positionMs), note).filter { it.isNotEmpty() }.joinToString(" · ")
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TITLE, episode.title)
+        putExtra(Intent.EXTRA_TEXT, "${episode.title}\n$moment\n$link")
+    }
+    context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.bookmark_share)))
+}

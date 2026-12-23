@@ -42,12 +42,14 @@ fun AlertDialog.Builder.showDestructive(): AlertDialog {
  * A brief confirmation with an Undo action, for anything the user can take back (marking played,
  * changing Up Next). Stays up for about 6 seconds, as the design system asks for a toast with an
  * action. Shown above [anchor] when one is given and visible (the mini-player), so it doesn't
- * cover it.
+ * cover it. From inside a bottom sheet it goes above the sheet, which would otherwise hide it (a
+ * sheet is lifted higher than a snackbar).
  */
 fun showUndo(root: View, message: CharSequence, anchor: View? = null, undo: () -> Unit) {
     val bar = Snackbar.make(root, message, UNDO_DURATION_MS)
         .setAction(R.string.undo) { undo() }
-    if (anchor != null && anchor.isShown && anchor.height > 0) bar.anchorView = anchor
+    val above = anchor ?: root.rootView.findViewById(com.google.android.material.R.id.design_bottom_sheet)
+    if (above != null && above.isShown && above.height > 0) bar.anchorView = above
     bar.showStyled()
 }
 

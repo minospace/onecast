@@ -7,6 +7,8 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
+import be.miro.onecast.ui.DesignTokens
+import kotlin.math.min
 
 /**
  * Carries the artwork down into the mini-player's artwork slot while the player is dragged away,
@@ -23,7 +25,13 @@ import android.widget.ImageView
 internal class ArtFlight(private val art: ImageView, private val target: Rect?) {
 
     private val host: ViewGroup? = art.rootView.findViewById(android.R.id.content)
-    private val cornerRadius = art.resources.displayMetrics.density * CORNER_DP
+
+    /** The corner radii on screen at either end: the player's artwork and the mini-player's. */
+    private val startRadius = DesignTokens.radiusArtworkLarge(art.context)
+    private val endRadius = DesignTokens.radiusSm(art.context)
+
+    /** The mini-player's artwork is a circle while the player's is a rounded square (M3 default). */
+    private val landsAsCircle = CoverShapes.miniPlayerDefault(art.context) == CoverShape.CIRCLE
 
     private var ghost: ImageView? = null
     private var restLeft = 0f
@@ -63,9 +71,14 @@ internal class ArtFlight(private val art: ImageView, private val target: Rect?) 
         ghost.translationX = lerp(restLeft, target.left.toFloat(), p) - hostOrigin[0]
         ghost.translationY = lerp(restTop, target.top.toFloat(), p) - hostOrigin[1]
         ghost.elevation = lerp(art.elevation, 0f, p)
-        // The outline is drawn scaled with the view; divide the scale back out so the corners keep
-        // the same on-screen radius the whole way, matching the mini-player's artwork on landing.
-        outlineRadius = cornerRadius / scaleX
+        // The outline is drawn scaled with the view. Towards a circle, grow the radius in the view's
+        // own pixels, so the artwork gets steadily rounder as it shrinks. Towards a rounded square,
+        // divide the scale back out, so the corners go from one on-screen radius to the other.
+        outlineRadius = if (landsAsCircle) {
+            lerp(startRadius, min(restWidth, restHeight) / 2f, p)
+        } else {
+            lerp(startRadius, endRadius, p) / scaleX
+        }
         ghost.invalidateOutline()
     }
 
@@ -89,7 +102,7 @@ internal class ArtFlight(private val art: ImageView, private val target: Rect?) 
         restTop = location[1] - sheetOffset
         restWidth = art.width
         restHeight = art.height
-        outlineRadius = cornerRadius
+        outlineRadius = startRadius
         distance = target.top - restTop
         // The mini-player sits below the artwork; anything else means the bounds are stale.
         if (distance <= 0f) return false
@@ -119,9 +132,4 @@ internal class ArtFlight(private val art: ImageView, private val target: Rect?) 
     }
 
     private fun lerp(from: Float, to: Float, fraction: Float) = from + (to - from) * fraction
-
-    private companion object {
-        /** Both artworks' corner radius on screen (the placeholder's and the mini-player's). */
-        const val CORNER_DP = 12f
-    }
 }
