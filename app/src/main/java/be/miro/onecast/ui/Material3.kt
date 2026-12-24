@@ -233,13 +233,18 @@ object Material3 {
     }
 
     /**
-     * Two buttons styled as a connected pair (`?attr/onecast…PairStartStyle` / `…PairEndStyle`):
-     * a [buttonGroup] whose corners stay small where the two meet.
+     * Buttons styled as a connected group (`?attr/onecast…PairStartStyle` / `…PairMiddleStyle` /
+     * `…PairEndStyle`): a [buttonGroup] whose corners stay small where two of them meet.
      */
-    fun connectedPair(start: View, end: View) {
-        buttonGroup(start, end)
-        Material3Motion.motionOf(start)?.shape?.seam = Material3Motion.Seam.END
-        Material3Motion.motionOf(end)?.shape?.seam = Material3Motion.Seam.START
+    fun connectedGroup(vararg buttons: View) {
+        buttonGroup(*buttons)
+        buttons.forEachIndexed { i, button ->
+            Material3Motion.motionOf(button)?.shape?.seam = when (i) {
+                0 -> Material3Motion.Seam.END
+                buttons.lastIndex -> Material3Motion.Seam.START
+                else -> Material3Motion.Seam.BOTH
+            }
+        }
     }
 
     /**

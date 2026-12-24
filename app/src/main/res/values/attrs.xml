@@ -46,8 +46,9 @@
     <attr name="onecastButtonTonalStyle" format="reference" />
     <attr name="onecastButtonTextStyle" format="reference" />
     <attr name="onecastChipStyle" format="reference" />
-    <!-- Two buttons that belong together; connected under the Material 3 theme. -->
+    <!-- Buttons that belong together (Middle for a third in between); connected under the Material 3 theme. -->
     <attr name="onecastChipPairStartStyle" format="reference" />
+    <attr name="onecastChipPairMiddleStyle" format="reference" />
     <attr name="onecastChipPairEndStyle" format="reference" />
     <attr name="onecastButtonPairStartStyle" format="reference" />
     <attr name="onecastButtonPairEndStyle" format="reference" />

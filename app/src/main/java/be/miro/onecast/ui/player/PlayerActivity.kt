@@ -139,8 +139,8 @@ class PlayerActivity : MediaActivity() {
         }
         // Material 3 theme: connected button groups (pressing one widens it, its neighbours make room).
         Material3.buttonGroup(binding.playerSkipBack, binding.playerPlayPause, binding.playerSkipForward)
-        Material3.connectedPair(binding.playerSpeed, binding.playerMarkPlayed)
-        Material3.connectedPair(binding.playerSleepTimer, binding.playerUpNext)
+        Material3.connectedGroup(binding.playerSpeed, binding.playerMarkPlayed)
+        Material3.connectedGroup(binding.playerSleepTimer, binding.playerUpNext, binding.playerBookmarks)
 
         Material3.styleSlider(binding.playerSeekbar)
         defaultTrack = binding.playerSeekbar.progressDrawable
@@ -746,7 +746,9 @@ class PlayerActivity : MediaActivity() {
 
     private fun renderPlayed(played: Boolean) {
         binding.playerMarkPlayed.isSelected = played
-        binding.playerMarkPlayed.setText(if (played) R.string.played else R.string.mark_played)
+        binding.playerMarkPlayed.setImageResource(if (played) R.drawable.ic_check_circle else R.drawable.ic_check)
+        binding.playerMarkPlayed.contentDescription =
+            getString(if (played) R.string.mark_unplayed else R.string.mark_played)
     }
 
     /** Marks the episode played, or unplayed again when it already was. */

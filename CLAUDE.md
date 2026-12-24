@@ -232,7 +232,7 @@ app/src/main/java/be/miro/onecast/
   - **Components swap too, not just colours.** Layouts pick buttons, chips, fields and player
     controls through **component style attributes** — `style="?attr/onecastButtonFilledStyle"`,
     `…TonalStyle`, `…TextStyle`, `onecastChipStyle`,
-    `onecastChipPairStartStyle` / `…PairEndStyle`, `onecastButtonPairStartStyle` / `…PairEndStyle`,
+    `onecastChipPairStartStyle` / `…PairMiddleStyle` / `…PairEndStyle`, `onecastButtonPairStartStyle` / `…PairEndStyle`,
     `onecastSearchBarStyle`, `onecastLinearProgressStyle`, `onecastSliderStyle`,
     `onecastPlayerPlayStyle` / `…PlayIconStyle` / `…PlayLabelStyle` / `…SkipStyle`,
     `onecastMiniPlayStyle` / `…SkipStyle` (`attrs.xml`).
@@ -269,9 +269,10 @@ app/src/main/java/be/miro/onecast/
     (player skip | play | skip, and the connected pairs) the pressed button also widens while its
     neighbours narrow, never below what their label needs. A `Shape` keeps a resting radius, so the
     play/pause morph and the press squish don't fight. The touch listener never consumes events.
-  - **Connected pairs** (`Material3.connectedPair`; sleep timer | Up Next, speed | mark as played):
+  - **Connected groups** (`Material3.connectedGroup`; sleep timer | Up Next | bookmarks, speed | mark as played):
     40dp, 2dp apart, round outside and 8dp corners at the seam (`Shape.seam`). Tonal, filled with
-    the accent while `isSelected` (a timer runs, the episode is played); the label changes too.
+    the accent while `isSelected` (a timer runs, the episode is played); the label changes too, or for the
+    icon-only mark as played, the icon (check vs filled check).
   - List groups are **segmented** under M3 (each row its own card, 24dp outer / 6dp inner corners, 3dp
     gaps, no hairlines) through `appListInnerRadius` / `appListRowGap` / `appListDividers`, read by
     `GroupedListDecoration`. Settings follows suit: `SettingsActivity.segmentForMaterial3` turns

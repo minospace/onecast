@@ -171,9 +171,13 @@
         <item name="android:singleLine">true</item>
     </style>
 
-    <!-- The player's pairs (sleep timer and Up Next, speed and mark as played): in One UI they're
+    <!-- The player's groups (sleep timer, Up Next and bookmarks; speed and mark as played): in One UI they're
          ordinary chips and tonal buttons side by side, the Material 3 theme connects them. -->
     <style name="Onecast.Chip.PairStart">
+        <item name="android:layout_marginEnd">8dp</item>
+    </style>
+
+    <style name="Onecast.Chip.PairMiddle">
         <item name="android:layout_marginEnd">8dp</item>
     </style>
 
@@ -185,7 +189,8 @@
 
     <style name="Onecast.Button.Tonal.PairEnd">
         <item name="android:layout_marginStart">12dp</item>
-        <item name="android:drawablePadding">8dp</item>
+        <!-- For an icon-only button (mark as played). -->
+        <item name="android:tint">?android:attr/textColorPrimary</item>
     </style>
 
     <!-- ── Player controls, search bar, fields (picked through ?attr/onecast…Style) ── -->
@@ -312,7 +317,7 @@
         <item name="android:textColor">?android:attr/textColorPrimary</item>
     </style>
 
-    <!-- Two connected buttons (Material3.connectedPair): 40dp, 2dp apart, fully round on the outside
+    <!-- Connected buttons (Material3.connectedGroup): 40dp, 2dp apart, fully round on the outside
          and 8dp where they meet. Tonal; filled with the accent while selected. -->
     <style name="Onecast.Material3.Pair.Start" parent="Onecast.Material3.Button.Tonal">
         <item name="android:paddingStart">18dp</item>
@@ -320,6 +325,13 @@
         <item name="android:background">@drawable/m3_pair_start</item>
         <item name="android:textColor">@color/m3_pair_content</item>
         <item name="android:drawableTint">@color/m3_pair_content</item>
+        <!-- For an icon-only button (mark as played). -->
+        <item name="android:tint">@color/m3_pair_content</item>
+    </style>
+
+    <style name="Onecast.Material3.Pair.Middle" parent="Onecast.Material3.Pair.Start">
+        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:background">@drawable/m3_pair_middle</item>
     </style>
 
     <style name="Onecast.Material3.Pair.End" parent="Onecast.Material3.Pair.Start">

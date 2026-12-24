@@ -134,16 +134,15 @@
 
         <Button
             android:id="@+id/player_up_next"
-            style="?attr/onecastChipPairEndStyle"
+            style="?attr/onecastChipPairMiddleStyle"
             android:layout_width="wrap_content"
             android:drawableStart="@drawable/ic_queue"
             android:text="@string/action_queue" />
 
         <Button
             android:id="@+id/player_bookmarks"
-            style="?attr/onecastChipStyle"
+            style="?attr/onecastChipPairEndStyle"
             android:layout_width="wrap_content"
-            android:layout_marginStart="8dp"
             android:drawableStart="@drawable/ic_bookmark"
             android:text="@string/bookmarks" />
 
@@ -267,12 +266,14 @@
             android:layout_width="wrap_content"
             android:text="1.0×" />
 
-        <Button
+        <!-- Icon only: the check turns into a filled one once the episode is played. -->
+        <ImageButton
             android:id="@+id/player_mark_played"
             style="?attr/onecastButtonPairEndStyle"
             android:layout_width="wrap_content"
-            android:drawableStart="@drawable/ic_check"
-            android:text="@string/mark_played" />
+            android:contentDescription="@string/mark_played"
+            android:scaleType="center"
+            android:src="@drawable/ic_check" />
     </LinearLayout>
 </be.miro.onecast.ui.player.DragInterceptLayout>
 

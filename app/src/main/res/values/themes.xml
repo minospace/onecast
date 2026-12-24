@@ -59,6 +59,7 @@
         <item name="onecastButtonTextStyle">@style/Onecast.Button.Text</item>
         <item name="onecastChipStyle">@style/Onecast.Chip</item>
         <item name="onecastChipPairStartStyle">@style/Onecast.Chip.PairStart</item>
+        <item name="onecastChipPairMiddleStyle">@style/Onecast.Chip.PairMiddle</item>
         <item name="onecastChipPairEndStyle">@style/Onecast.Chip.PairEnd</item>
         <item name="onecastButtonPairStartStyle">@style/Onecast.Button.Tonal.PairStart</item>
         <item name="onecastButtonPairEndStyle">@style/Onecast.Button.Tonal.PairEnd</item>
@@ -183,6 +184,7 @@
         <item name="onecastButtonTextStyle">@style/Onecast.Material3.Button.Text</item>
         <item name="onecastChipStyle">@style/Onecast.Material3.Chip</item>
         <item name="onecastChipPairStartStyle">@style/Onecast.Material3.Pair.Start</item>
+        <item name="onecastChipPairMiddleStyle">@style/Onecast.Material3.Pair.Middle</item>
         <item name="onecastChipPairEndStyle">@style/Onecast.Material3.Pair.End</item>
         <item name="onecastButtonPairStartStyle">@style/Onecast.Material3.Pair.Start</item>
         <item name="onecastButtonPairEndStyle">@style/Onecast.Material3.Pair.End</item>

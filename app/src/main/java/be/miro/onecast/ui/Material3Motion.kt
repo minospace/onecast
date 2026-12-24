@@ -77,8 +77,8 @@ internal object Material3Motion {
         }
     }
 
-    /** The side on which a button of a connected pair meets the other one. */
-    enum class Seam { START, END }
+    /** The side(s) on which a button of a connected group meets its neighbours. */
+    enum class Seam { START, END, BOTH }
 
     /** Corner motion of one button: resting shape, pressed squish, and state-driven rest changes. */
     class Shape(private val view: View, private val drawable: GradientDrawable) {
@@ -86,7 +86,7 @@ internal object Material3Motion {
         private var pressed = false
         private var animator: ValueAnimator? = null
 
-        /** Set for a button of a connected pair: its corners on that side stay small. */
+        /** Set for a button of a connected group: its corners on that side stay small. */
         var seam: Seam? = null
             set(value) {
                 field = value
@@ -155,6 +155,10 @@ internal object Material3Motion {
             val drawn = drawable.bounds.height().takeIf { it > 0 } ?: view.height
             val outer = radius.coerceAtMost(drawn / 2f)
             val inner = dp(8f).coerceAtMost(outer)
+            if (seam == Seam.BOTH) {
+                drawable.cornerRadius = inner
+                return
+            }
             val seamOnLeft = (seam == Seam.START) == (view.layoutDirection == View.LAYOUT_DIRECTION_LTR)
             val left = if (seamOnLeft) inner else outer
             val right = if (seamOnLeft) outer else inner

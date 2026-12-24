@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 3 theme: a button between two others in a connected group, 40dp inside a 48dp touch
+     target. Both of its sides are seams, so all corners are small. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="4dp"
+    android:insetBottom="4dp">
+    <ripple android:color="?android:attr/colorControlHighlight">
+        <item android:id="@id/m3_shape">
+            <shape android:shape="rectangle">
+                <corners android:radius="8dp" />
+                <solid android:color="@color/m3_pair_container" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

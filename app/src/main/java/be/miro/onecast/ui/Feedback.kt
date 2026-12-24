@@ -48,7 +48,8 @@ fun AlertDialog.Builder.showDestructive(): AlertDialog {
 fun showUndo(root: View, message: CharSequence, anchor: View? = null, undo: () -> Unit) {
     val bar = Snackbar.make(root, message, UNDO_DURATION_MS)
         .setAction(R.string.undo) { undo() }
-    val above = anchor ?: root.rootView.findViewById(com.google.android.material.R.id.design_bottom_sheet)
+    // View?: there's no sheet on most screens, and a plain findViewById would be taken as non-null.
+    val above = anchor ?: root.rootView.findViewById<View?>(com.google.android.material.R.id.design_bottom_sheet)
     if (above != null && above.isShown && above.height > 0) bar.anchorView = above
     bar.showStyled()
 }
