@@ -459,6 +459,10 @@ class PodcastRepository(
     suspend fun firstEpisodeToPlay(podcast: Podcast): Episode? =
         episodeDao.firstToPlay(podcast.id, oldestFirst = podcast.isLocal)
 
+    // For the launcher (launcher/LauncherProvider).
+    suspend fun findEpisodes(query: String, limit: Int): List<EpisodeHit> = episodeDao.find(likePattern(query), limit)
+    suspend fun getEpisodeHit(id: Long): EpisodeHit? = episodeDao.getHit(id)
+
     /** A LIKE pattern matching [query] anywhere, with its own wildcards taken literally. */
     private fun likePattern(query: String): String =
         "%" + query.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"

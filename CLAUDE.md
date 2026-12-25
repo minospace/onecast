@@ -80,6 +80,7 @@ app/src/main/java/be/miro/onecast/
   download/    EpisodeDownloader (queue + OkHttp), DownloadService (foreground + live
                notification), DownloadStore (files), DownloadNotifications
   widget/      OnecastWidgetProvider, WidgetState — home-screen widget
+  launcher/    LauncherProvider, LauncherPlayback, LinkActivity — for the user's own launcher
   ui/          MediaActivity (base), MainActivity (home grid), Format, SquareImageView
     search/    SearchActivity + SearchResultAdapter   — add a podcast (iTunes search + RSS URL)
     podcast/   PodcastActivity + EpisodeAdapter        — detail screen + episode list
@@ -375,6 +376,14 @@ app/src/main/java/be/miro/onecast/
   `play()`, the end of a suppression (a call) or `followPodcast`; the first call claims the rewind,
   so it can't happen twice. A seek while paused sets it to 0: the user picked that spot. The rewind
   saves `lastHeardAt` at once, or pausing before it buffers makes the next process rewind again.
+- **Launcher integration** (`launcher/`): `LauncherProvider` answers the user's own launcher
+  (`../material_launcher`, `data/OnecastRepository.kt` there): the loaded episode, search, a shelf of
+  episodes to go on with, and play/pause/skip/queue through `call()`. It's exported, and checks the
+  caller's package *and* signing certificate, because the two apps have different keys. If the
+  launcher ever gets a new key, add its SHA-256 to `LAUNCHER_CERTIFICATES`. The apps are released
+  separately, so only ever add columns and methods. Starting playback from the background works
+  because the visible launcher holds the provider. `LinkActivity` opens `onecast:player` and
+  `onecast:podcast/<id>`.
 - **Quick Settings tile** (`PlaybackTileService`) shows `WidgetState`, like the widget, and toggles
   through a `MediaController`. **App shortcuts** are static (`res/xml/shortcuts.xml`); Resume and
   Up Next are actions `MainActivity.handleShortcut` takes, Downloads opens with Home behind it.

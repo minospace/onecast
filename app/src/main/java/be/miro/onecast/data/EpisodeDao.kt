@@ -205,6 +205,27 @@ interface EpisodeDao {
     )
     suspend fun search(pattern: String, limit: Int): List<EpisodeWithPodcast>
 
+    /**
+     * For the launcher's search ([be.miro.onecast.launcher.LauncherProvider]): episodes named like
+     * [pattern], and what's still to be heard of podcasts named like it. Those left halfway and in Up
+     * Next come first, then the newest.
+     */
+    @Query(
+        "SELECT e.id, e.title, p.title AS podcastTitle, e.durationMs, e.positionMs, e.isPlayed, e.pubDate, " +
+            "EXISTS(SELECT 1 FROM queue q WHERE q.episodeId = e.id) AS isQueued " +
+            "FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id " +
+            "WHERE e.title LIKE :pattern ESCAPE '\\' OR (e.isPlayed = 0 AND p.title LIKE :pattern ESCAPE '\\') " +
+            "ORDER BY e.isPlayed ASC, e.positionMs > 0 DESC, isQueued DESC, e.pubDate DESC, e.id DESC LIMIT :limit",
+    )
+    suspend fun find(pattern: String, limit: Int): List<EpisodeHit>
+
+    @Query(
+        "SELECT e.id, e.title, p.title AS podcastTitle, e.durationMs, e.positionMs, e.isPlayed, e.pubDate, " +
+            "EXISTS(SELECT 1 FROM queue q WHERE q.episodeId = e.id) AS isQueued " +
+            "FROM episodes e INNER JOIN podcasts p ON e.podcastId = p.id WHERE e.id = :id",
+    )
+    suspend fun getHit(id: Long): EpisodeHit?
+
     /** The episode a podcast should start with when asked for by name: part-way through, else the top of its list. */
     @Query(
         "SELECT * FROM episodes WHERE podcastId = :podcastId " +

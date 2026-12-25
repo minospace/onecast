@@ -75,6 +75,7 @@ class PlaybackService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
 
         // Podcast audio URLs almost always redirect through tracking/CDN hosts,
         // often across http<->https. Allow that and send a User-Agent CDNs accept.
@@ -141,7 +142,7 @@ class PlaybackService : MediaLibraryService() {
         WidgetState.read(this)?.takeIf { it.isPlaying }?.let { s ->
             WidgetState.update(
                 this, s.episodeId, s.title, s.podcastTitle, s.artworkUrl,
-                isPlaying = false, positionMs = s.positionMs, durationMs = s.durationMs,
+                isPlaying = false, positionMs = s.positionMs, durationMs = s.durationMs, speed = s.speed,
             )
             WidgetState.notifyWidgets(this)
         }
@@ -222,6 +223,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         progressJob?.cancel()
         tickJob?.cancel()
         podcastJob?.cancel()
@@ -428,7 +430,10 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            session?.player?.let(::restartListening)
+            session?.player?.let {
+                restartListening(it)
+                pushWidgetState(it, progressOnly = true) // the launcher counts on at this speed
+            }
             // The speed chip moved: remember it as the app-wide speed, unless this episode's podcast
             // has a speed of its own (then the change is just for this episode).
             val podcast = currentPodcast ?: return
@@ -528,6 +533,7 @@ class PlaybackService : MediaLibraryService() {
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition,
             durationMs = player.duration.takeIf { it > 0 } ?: 0L,
+            speed = player.playbackParameters.speed,
         )
         WidgetState.notifyWidgets(applicationContext, progressOnly)
     }
@@ -892,6 +898,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     companion object {
+        /** Whether the service is alive in this process: a saved "playing" means nothing without it. */
+        @Volatile
+        var isRunning = false
+            private set
+
         private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
         private const val TICK_MS = 500L
 
